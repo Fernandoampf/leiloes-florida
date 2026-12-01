@@ -86,6 +86,16 @@ P = dict(
     supAdd=0,               # land in a high-supply subdivision: extra ROI points on the ladder – 0 since out/2026: the
                             # supply discount on the resale value and the longer holding already price that risk (no double count)
     netHouse=25000,         # built: NET ≥ US$ 25k besides the ROI minimum
+    # 01/12 (Fernando): teto em 3 degraus – 17% (ret, padrão), 15% e 13%; a TRIAGEM (FLIP/CONSIDERAR/DISPUTADO/PASSAR) usa o de 13%.
+    # NET ≥ netHouse e estresse −stress% sem prejuízo valem em cada degrau.
+    ret15=15.0, ret13=13.0,
+    fedm=2,                 # 01/12 (item 2): EUA/HUD réu -> +2 meses de posse (pedir renúncia ao HUD; Fernando: "somar 2–3 meses")
+    # 01/12 (item 12): casa antes de 2000 entra na conta (sem PASSAR automático da P18) com custo extra – PREMISSAS A CONFIRMAR:
+    roofOld=15000,          #   telhado novo (US$) em casa construída antes de 2000 (além da obra por idade rhbOld/rhb95)
+    hinsOld=1.0,            #   seguro +1,0 ponto %/ano do valor (2,0% -> 3,0%) em casa antes de 2000
+    bkPct=60,               # 01/12 (item 14): julgamento < este % do valor -> sinal "conferir na véspera (risco de falência)"
+    minN=5,                 # 01/12 (itens 9/10): amostra mínima de resultados reais para mostrar frase por autor/condado
+    floorLo=105, floorHi=110,   # 01/12 (item 10, regra do Fernando): com lance publicado do autor, sala ~105–110% do lance
     # Pacotes view (Fernando, out/2026): several lots of one area on the same auction day, sold together to a builder
     pkg=85, pkgM=4, pkgMin=3,  # bundle sale at 85% of the per-lot resale value, 4 months of holding, at least 3 lots
     dep=5.0,                # deposit due at the auction (% of the bid) – RealAuction standard; confirm per county
@@ -325,6 +335,12 @@ CLERK_BLOCK = {
 CASES_MANUAL = os.path.join('/workspace/auc', 'statewide', 'cases', 'cases_manual.json')
 FED_RE = re.compile(r'UNITED STATES|SECRETARY OF (HOUSING|VETERANS)|\bHUD\b|SMALL BUSINESS ADMIN|INTERNAL REVENUE|DEPARTMENT OF (HOUSING|VETERANS|THE TREASURY|TREASURY|AGRICULTURE)|\bU\.?S\.?A\b|RURAL (HOUSING|DEVELOPMENT)', re.I)
 HOA_RE = re.compile(r'ASSOCIATION|\bHOA\b|CONDOMINIUM|HOMEOWNERS|COMMUNITY DEVELOPMENT DISTRICT', re.I)
+BANKISH_RE = re.compile(r'\bBANK\b|MORTGAGE|\bLOANS?\b|LENDING|FUNDING|FINANCIAL|SERVICING|\bTRUST\b|TRUSTEE|SAVINGS|CREDIT UNION|FEDERAL|FANNIE|FREDDIE|\bN\.?\s?A\.?(?=$|[\s,;])|CAPITAL|NEWREZ|LAKEVIEW|NATIONSTAR|PENNYMAC|CARRINGTON|SHELLPOINT|MIDFIRST|ROCKET|WELLS FARGO|CHASE|CITI|DEUTSCHE|WILMINGTON|BANKERS', re.I)
+def is_hoa_plaintiff(txt):
+    """01/12: autor é associação (HOA/condomínio/CDD)? 'NATIONAL ASSOCIATION' e nomes de banco/servicer não contam."""
+    t = re.sub(r'(FEDERAL )?NATIONAL (MORTGAGE )?ASSOCIATION|NATIONAL ASSN', ' ', str(txt or '').upper())
+    parts = [q for q in re.split(r'[;|]', t) if q.strip()]
+    return any(HOA_RE.search(q) and not BANKISH_RE.search(q) for q in parts)
 CRED_RE = re.compile(r'BANK|MORTGAGE|CREDIT UNION|FINANCIAL|LENDING|CAPITAL ONE|DISCOVER|PORTFOLIO|MIDLAND|LVNV|CAVALRY|FUNDING|ACCEPTANCE', re.I)
 
 def case_norm(co, case):
@@ -349,7 +365,41 @@ def load_cases_manual():
 
 # PROPOSTA 13 (16/11, aprovada): processo aberto também DENTRO do git, só campos sem nome de pessoa – o Claude destrava com commit
 CASES_GIT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data', 'cases_open.json')
-CASES_GIT_KEYS = ('opened', 'firstMortgage', 'fed', 'hoa', 'fjAmount', 'fjDate', 'cancelMotion', 'bankruptcy', 'rejected', 'titleOk')
+CASES_GIT_KEYS = ('opened', 'firstMortgage', 'fed', 'hoa', 'fjAmount', 'fjDate', 'cancelMotion', 'bankruptcy', 'rejected', 'titleOk',
+                  'firstMtgAmt', 'firstMtgAmtDate', 'firstMtgAmtSrc', 'fedDays')   # 01/12 (Fernando item 1): saldo da 1ª hipoteca que sobrevive, lido no processo
+
+def zw_contaminated(zv, mz, prices):
+    """01/12 (item 11): motivo do Zestimate contaminado ou None. Fontes: campo manual zillowListed/zillowNote (Auction.com,
+    Xome, Federa, Hubzu, RealtyBid) ou Zestimate a ±1,5% de um preço de leilão/anúncio conhecido (lance inicial, julgamento, lance do autor)."""
+    if not zv: return None
+    tag = ' '.join(str(mz.get(k) or '') for k in ('zillowListed', 'zillowNote', 'listedOn'))
+    m = re.search(r'auction\.com|xome|federa|hubzu|realtybid', tag, re.I)
+    if m: return f"anunciada em {m.group(0)}"
+    for p in prices:
+        if p and p > 1000 and abs(zv - p) <= 0.015 * p: return f"Zestimate {zv:,.0f} ≈ preço de leilão/anúncio {p:,.0f}"
+    return None
+
+def dor_commercial_hint(ocpa, P0, poe):
+    """01/12 (item 4): indício de uso comercial pelo código do condado, ou None."""
+    d = (ocpa or {}).get('dor')
+    if d and str(d)[:2].isdigit():
+        u = int(str(d)[:2])
+        if 11 <= u <= 39 or 41 <= u <= 49: return f"DOR {d}"
+    pc = (P0 or {}).get('propertyClassID')
+    if pc in ('C', 'I'): return f"classe PO {pc}"
+    lu = str(dictval((P0 or {}).get('landUseCode')) or '') + ' ' + str((poe or {}).get('prop_type') or '')
+    if re.search(r'commercial|retail|office|industrial|warehouse|store', lu, re.I) and not re.search(r'single|residential|condo|town', lu, re.I): return lu.strip()[:40]
+    return None
+
+CC_RE = re.compile(r'(^|[\d\s\-])CC([\d\s\-]|[A-Z]*$)|^CO(NO|CE)[\s\-]')
+def junior_evidence(cf, case, plaint_raw=''):
+    """01/12 (item 1): texto da evidência de que a executada NÃO é a 1ª hipoteca (HOA / 2ª hipoteca), ou None."""
+    c = cf if (cf and cf.get('opened')) else {}
+    if c.get('survMtg'): return 'Processo: ação da associação (HOA/condomínio)'
+    if c.get('firstMtg') is False or c.get('firstMortgage') is False: return 'Processo: a hipoteca executada não é a 1ª (2ª hipoteca/associação)'
+    if c and is_hoa_plaintiff(c.get('plaintiff') or ''): return 'Processo: autor é associação (HOA/condomínio)'
+    if case and CC_RE.search(str(case).upper()): return 'Processo de vara do condado (CC/CONO/COCE = ação de associação)'
+    return None
 
 def load_cases_git():
     """data/cases_open.json {items:[{county, case, <CASES_GIT_KEYS>}]} -> {case_norm: campos}. Qualquer outro campo é ignorado (sem nomes no git)."""
@@ -399,9 +449,12 @@ def browser_case(x):
     hud = re.search(r'\bHUD\b|Housing and Urban', Dl, re.I); fedo = re.search(r'\bIRS\b|Internal Revenue|\bSBA\b|Small Business|Veterans|\bVA\b|Rural (Housing|Development)|Treasury', Dl, re.I)
     usa = re.search(r'\bUSA\b|United States|\bUS\b on behalf', Dl, re.I)
     if hud or fedo or usa:
-        o['fed'] = True; o['fedDays'] = 365 if fedo else 120      # 28 USC 2410(c): 1 ano; 120 dias para crédito da National Housing Act (HUD/FHA)
+        # 01/12 (Fernando, item 2 / PROPOSTAS 25 e 29): EUA/HUD réu = resgate de 1 ano (28 USC 2410(c)); 120 dias só para lien do IRS sozinho
+        irs_only = bool(re.search(r'\bIRS\b|Internal Revenue', Dl, re.I)) and not (hud or usa or re.search(r'\bSBA\b|Small Business|Veterans|\bVA\b|Rural (Housing|Development)', Dl, re.I))
+        o['fed'] = True; o['fedDays'] = 120 if irs_only else 365
+        if hud: o['fedHud'] = True
         if re.search(r'(HUD|USA|United States)[^.;|]{0,60}disclaim|disclaim[^.;|]{0,40}(HUD|USA|United States)', D + ' ' + T('surviving_liens_notes'), re.I):
-            o['fedDisclaimer'] = True; o.pop('fed'); o.pop('fedDays')   # renúncia do governo (exceto sobra) – sem prazo de resgate
+            o['fedDisclaimer'] = True   # renúncia do HUD costuma ser CONDICIONAL e a sentença reserva o resgate: o selo de 1 ano fica (PROPOSTA 25)
     if re.search(r'\bHOA\b|Association|Homeowners|Condominium', D, re.I):
         o['hoa'] = True
         if re.search(r'(HOA|Association)[^|]*answer', D, re.I): o['hoaAns'] = True
@@ -506,7 +559,7 @@ def load_results():
             st = 'sold' if res.get('A') == 'Auction Sold' else ('cxl' if re.search(r'cancel|bankrupt|redeem|postpon|reset|stay', str(res.get('B') or ''), re.I) else 'other')
             sold = rawdata.money(res.get('D')) if st == 'sold' else None
             to = res.get('ST') or ''
-            rows.append(dict(co=co, t=t, aid=r.get('AID'), d=date.replace('-', '/'), addr=((r.get('Property Address') or '') + ' ' + (r.get('addr2') or '')).strip(),
+            rows.append(dict(case=str(r.get('Case #') or ''), co=co, t=t, aid=r.get('AID'), d=date.replace('-', '/'), addr=((r.get('Property Address') or '') + ' ' + (r.get('addr2') or '')).strip(),
                              ref=ref, av=av, sold=sold, to=('3P' if '3rd' in to else 'PL' if 'Plaintiff' in to else ''), st=st, why=str(res.get('B') or '')[:60] if st != 'sold' else ''))
     stats = {}
     def add(key, r):
@@ -547,6 +600,14 @@ def load_results():
     dates = sorted({r['d'] for r in rows}, key=lambda d: (d[6:], d[:5]))
     recent = sorted([r for r in rows if r['st'] == 'sold'], key=lambda r: (r['d'][6:], r['d'][:5]), reverse=True)
     recent = [[r['co'], r['t'], iso(r['d']), r['addr'].title()[:60], r['ref'], r['av'], r['sold'], r['to']] for r in recent[:3000]]
+    # 01/12 (PROPOSTA 23): índice por condado+AID e por condado+processo -> resultado no cartão (vendido/cancelado, valor, comprador)
+    idx = {}
+    for r in rows:
+        e = dict(d=iso(r['d']), st=r['st'], v=r['sold'], to=r['to'], why=r['why'] or None, aid=r['aid'])
+        idx.setdefault(('aid', r['co'], str(r['aid'])), []).append(e)
+        ck = case_norm(r['co'], r['case']) if r.get('case') else None
+        if ck: idx.setdefault(('case', ck), []).append(e)
+    load_results._idx = idx
     return stats, recent, dict(rows=len(rows), first=iso(dates[0]) if dates else None, last=iso(dates[-1]) if dates else None)
 
 # ----------------------------------------------------------------------------- collection + enrichment
@@ -937,6 +998,11 @@ def build_items(args):
         if not ty and poe.get('prop_type'):
             ty = po_export.type_from_prop(poe.get('prop_type'), num(poe.get('sqft')), num(poe.get('lot')))
             if ty: tsrc = 'PropertyOnion (export)'; land = ty in ('Lote', 'Terreno')
+        # 01/12 (Fernando, item 4 / PROPOSTA 26c): tipo vindo do PropertyOnion/inferido como casa, mas o código de uso do condado
+        # (OCPA DOR, classe PO C/I/O ou uso PO comercial) diz comercial -> Comercial (sai da categoria de casas)
+        if ty in ('Casa', 'Townhouse', 'Condo', 'Mobile', 'Multifamily') and tsrc != 'DOR (código de uso do condado)':
+            dc = dor_commercial_hint(it.get('ocpa'), P0, poe)
+            if dc: ty = 'Comercial'; tsrc = f"{tsrc or 'inferido'} → Comercial pelo código de uso ({dc})"; land = False
         if not acres and poe.get('lot'):
             acres = num(poe.get('lot')) / 43560
         beds = num(P0.get('bedrooms')) or num(poe.get('beds'))
@@ -1062,7 +1128,20 @@ def build_items(args):
             if nf and nf.get('pid') and lcd.get(cs):
                 try: nsal = local_comps.nearby_sales(lcd[cs], nal.npid(nf['pid']), today)
                 except Exception: nsal = None
+            # 01/12 (Fernando, item 11 / PROPOSTA 30): Zestimate de casa anunciada em plataforma de leilão (Auction.com/Xome/Federa)
+            # gruda no preço anunciado/lance -> 'Zestimate contaminado': não vira ARV; usa as vendas fechadas qualificadas (DOR cód. 01)
+            if zw:
+                zc = zw_contaminated(zw['v'], mz, [num(x.get('ob')), num(x.get('fj')), num(x.get('ref')),
+                                                     num(x.get('pmax')) if x.get('pmax') not in (None, 'Hidden') else None, num(poe.get('list_price')) if poe else None])
+                if zc: zw['bad'] = zc
             if mz.get('mid') is not None: arv_src = 'manual'
+            elif zw and zw.get('bad') and nsal and nsal.get('n', 0) >= 3 and nsal.get('size'):
+                val, arv_src = nsal['med'], 'vendas'
+                vsrc = (f"Zestimate contaminado ({zw['bad']}) – descartado; vendas fechadas vizinhas — {nsal['txt']}: mediana de {nsal['n']} vendas qualificadas "
+                        f"de 12 meses (desde {nsal['win']}), pé² ±20% = {_usd(val)} (faixa {_usd(nsal['lo'])}–{_usd(nsal['hi'])})")
+            elif zw and zw.get('bad'):
+                arv_src = 'fraca'
+                vsrc = f"{vsrc} · Zestimate contaminado ({zw['bad']}) – descartado; sem 3 vendas vizinhas de 12 meses → ESTIMATIVA FRACA – nunca FLIP"
             elif zw:
                 val, arv_src = zw['v'], 'zillow'
                 vsrc = f"Zillow (Zestimate) {_usd(zw['v'])} em {zw['d'] or 'data não informada'} — campo manual; ARV = Zillow (regra do Fernando, 16/11)"
@@ -1171,7 +1250,7 @@ def build_items(args):
         usps_vac = P0.get('usps_vacancy') == 'Y' or str(dictval(P0.get('vacantFlag')) or '').upper() in ('Y', 'YES') or bool(poe.get('vacant'))
         if absentee and not occupied and not land and not usps_vac: flags.append('ten')
         if src == 'FC' and CODE_RE.search(defend): flags.append('code')
-        hoa_pl = bool(src == 'FC' and HOA_RE.search(plaint_raw))
+        hoa_pl = bool(src == 'FC' and is_hoa_plaintiff(plaint_raw))
         m1 = num(P0.get('mtg1LoanAmt')); m1d = (P0.get('mtg1RecordingDate') or '')[:4]
         mtg_surv = False
         if src == 'FC':
@@ -1183,6 +1262,9 @@ def build_items(args):
             if mtg_surv: flags.append('mtg')
             if hoa_pl: flags.append('hoa')
             if ref and val and ref < 0.5 * val: flags.append('jr')
+            # 01/12 (Fernando, item 14): dívida bem menor que o valor (julgamento < 60% do valor estimado) -> devedor tem equity
+            # para pedir falência/acordo na véspera (3833 Villamore, 30/11) -> 'conferir na véspera'. Só aviso: não muda conta nem veredito.
+            # (calculado no fim do item, com o valor FINAL – ver 'bkchk' abaixo)
         if 'hoa' not in flags and ty in ('Condo', 'Townhouse'): flags.append('hoa')
         # Florida: on HOMESTEAD property the tax-deed opening bid must include 1/2 of the assessed value (s. 197.502(6)(c));
         # RealAuction previews often show only the certificate amount until the clerk updates it.
@@ -1214,6 +1296,37 @@ def build_items(args):
                 surv_why = 'Tax deed: hipotecas privadas costumam ser extintas, mas liens municipais/code enforcement podem sobreviver – confirmar title search.'
                 if 'surv' not in flags: flags.append('surv')
                 surv_amt = None
+        # ---- 01/12 (Fernando, item 1): execução de HOA ou de 2ª hipoteca -> a 1ª hipoteca SOBREVIVE e sai do lance máx.
+        # Evidência: processo aberto (firstMtg false / ação da associação / autor associação) ou vara do condado (CC).
+        # Valor: saldo lido no processo (firstMtgAmt, oficial) > saldo estimado da 1ª do PropertyOnion (amortizado) > desconhecido
+        # (selo 'survUnk', sem inventar número). Processo dizendo que a executada É a 1ª (banco autor) desliga a heurística do PO.
+        surv_src = None
+        if src == 'FC':
+            jr_ev = junior_evidence(cf0, x.get('case'), plaint_raw)
+            if jr_ev:
+                fm_amt = num((cf0 or {}).get('firstMtgAmt'))
+                if fm_amt and fm_amt > 0:
+                    surv_amt = fm_amt; surv_orig = None; surv_src = 'processo'
+                    surv_why = (f"{jr_ev}: a 1ª hipoteca SOBREVIVE e fica com o arrematante. Saldo lido no processo {_usd(fm_amt)}"
+                                + (f" em {cf0.get('firstMtgAmtDate')}" if cf0.get('firstMtgAmtDate') else '') + (f" ({cf0.get('firstMtgAmtSrc')})" if cf0.get('firstMtgAmtSrc') else '') + '.')
+                elif m1:
+                    if surv_amt is None or not surv_why or not surv_why.startswith('Execução de HOA'):
+                        surv_amt = m1_bal; surv_orig = m1
+                    surv_src = 'po'
+                    surv_why = f"{jr_ev}: a 1ª hipoteca SOBREVIVE e fica com o arrematante. " + m1_how
+                elif surv_amt and hoa_pl:
+                    surv_src = 'po'
+                else:
+                    surv_amt = None; surv_orig = None; surv_src = 'desconhecido'
+                    surv_why = f"{jr_ev}: a 1ª hipoteca SOBREVIVE, mas o saldo não está na base (sem PropertyOnion e sem valor no processo) – o lance máx. NÃO desconta; conferir no title search / processo."
+                    if 'survUnk' not in flags: flags.append('survUnk')
+                for f_ in ('mtg', 'surv'):
+                    if f_ not in flags: flags.append(f_)
+            elif cf0 and cf0.get('opened') and cf0.get('firstMtg') is True and not hoa_pl and 'surv' in flags and not it.get('avoid'):
+                # processo confirma que a hipoteca executada é a 1ª: a heurística do PO (1ª recente > 1,3× julgamento) não vale
+                flags[:] = [f_ for f_ in flags if f_ not in ('surv', 'mtg')]
+                notes.append(f"Processo: a hipoteca executada é a 1ª – reserva de 'hipoteca sobrevive' do PropertyOnion ({_usd(surv_amt) if surv_amt else '—'}) retirada.")
+                surv_amt = surv_orig = surv_why = None
         fz = (P0.get('fema_flood_zone') or '').upper().strip()
         if fz and re.match(r'^(A|V)', fz): flags.append('flood')
         if occupied and ref and val and ref < (0.10 if src == 'TD' else 0.25) * val: flags.append('red')
@@ -1342,7 +1455,7 @@ def build_items(args):
             mlot=it.get('mlot') or None, nobid=nobid or None, poeHow=(poe.get('how') if poe else None),
             survAmt=round(surv_amt) if surv_amt else None, survWhy=surv_why, survOrig=round(surv_orig) if surv_orig else None,
             rj=rj, jv85=round(jv85) if jv85 else None,
-            survDeduct=True if (surv_amt and hoa_pl and src=='FC') else None,
+            survDeduct=True if (surv_amt and src == 'FC' and (hoa_pl or surv_src in ('processo', 'po'))) else None, survSrc=surv_src,
             beds=beds, baths=baths, sqft=sqft, yr=int(yr) if yr else None, ac=round(acres, 3) if acres else None,
             zon=P0.get('zoning') or None, subst=subst, fz=fz or None, lat=lat, lon=lon, gsrc=gsrc if lat else None,
             dist=round(dist) if dist is not None else None, dap=dapprox, rep=repairs, repw=rwhy,
@@ -1450,6 +1563,15 @@ def build_items(args):
             rec['addr0'] = rec['addr']; rec['addr'] = man.get('addr') or rec['addr']
             rec['val'] = man['mid']; rec['povAsArv'] = None
             rec['vsrc'] = f"Avaliação manual ({man.get('date')}; fontes: {'; '.join(man.get('sources') or [])}) — faixa {_usd(man['low'])}–{_usd(man['high'])}"
+        # 01/12 (PROPOSTA 23): resultado oficial deste leilão (FNC=UPDATE do results.py) e leilões anteriores do mesmo processo
+        RI = getattr(load_results, '_idx', {}) or {}
+        mine = [e for e in RI.get(('aid', cs, str(x.get('aid'))), []) if e['d'] == d_iso]
+        if mine: rec['res'] = mine[-1]
+        ckr = case_norm(cs, x.get('case')) if x.get('case') else None
+        prev = sorted({(e['d'], e['st'], e['v'], e['to'], e['why']) for e in (RI.get(('case', ckr), []) if ckr else []) if e['d'] < d_iso}, reverse=True)[:4]
+        if prev: rec['resPrev'] = [dict(d=a, st=b, v=c, to=d_ or None, why=w) for a, b, c, d_, w in prev]
+        if src == 'FC' and rec.get('ref') and rec.get('val') and rec['ref'] < P['bkPct'] / 100 * rec['val'] and 'bkchk' not in (rec.get('fl') or []):
+            rec['fl'] = list(rec.get('fl') or []) + ['bkchk']   # 01/12 item 14: com o valor final (manual/oferta/ajustes já aplicados)
         rec = {k: v for k, v in rec.items() if v not in (None, '', [], {})}
         rec.setdefault('fl', []); rec.setdefault('links', {})
         if nf and nf.get('pid') and rec.get('ty') in ('Lote', 'Terreno'): rec['_pid'] = nf['pid']
@@ -1709,7 +1831,7 @@ def render(items, stats, dropped, args):
         print('backtest:', bt['n'], 'resultados ligados ao painel |', nrep, 'grupos de calibração substituídos', flush=True)
     except Exception as ex:
         print('backtest falhou:', ex, flush=True)
-    meta = dict(clerkBlock=CLERK_BLOCK, plh=plh, bbs=bbs, jint=JINT, bt=bt, dataDate=args.data_date, built=time.strftime('%Y-%m-%d %H:%M'), params=P, zips=zips, mktSrc=mk.get('_src', {}),
+    meta = dict(clerkBlock=CLERK_BLOCK, plh=plh, bbs=bbs, jint=JINT, bt=bt, dataDate=args.data_date, built=time.strftime('%Y-%m-%d %H:%M'), builtTs=int(time.time() * 1000), params=P, zips=zips, mktSrc=mk.get('_src', {}),
                 rehabTiers=REHAB_TIERS, rehabUnknown=REHAB_UNKNOWN, rehabPool=REHAB_POOL, stats=stats, dropped=dropped, orlando=ORLANDO,
                 events=load_events(args.data_date), ares=ares, recent=recent, rmeta=rmeta, types=TYPES, version='v4',
                 builders=getattr(build_items, '_bld', None), favs=favs, valerr=getattr(build_items, '_valerr', None), arch=farch, mbh=fmbh, calib=fcal)

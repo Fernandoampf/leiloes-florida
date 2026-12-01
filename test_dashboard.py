@@ -72,16 +72,19 @@ with sync_playwright() as p:
     check(not any(x['bad'] for x in sl), 'lote com ≥ 3 comps e preço pela sala acima do máx. nunca é FLIP/CONSIDERAR')
     # vereditos e categorias
     vds = set(pg.evaluate(D + '.ITEMS.map(r=>r.vd)')); check(vds <= {'FLIP', 'CONSIDERAR', 'DISPUTADO', 'PASSAR', 'TITULO', 'PROCESSO'} and {'FLIP','DISPUTADO','PASSAR'} <= vds, f'vereditos {vds}')
+    # 01/12 (Fernando, itens 4 e 6): triagem no teto de 13% (r.mbT); lance PÚBLICO do banco acima do teto não rebaixa (🔁 reler no dia)
     bad = pg.evaluate(D + '''.ITEMS.filter(r=>r.roi!=null&&r.mb!=null&&!(r.geo&&r.geo.poly!==false&&((r.geo.wetPct||0)>=10||(r.geo.sfhaPct||0)>=10))).filter(r=>{
-        const room = r.mb>0, BR = window.__dash.bankRef(r), over = BR!=null && BR>r.mb+1;   // PROPOSTA 20: lance do banco (FC) só conta no dia do leilão
-        if(r.vd==='FLIP'||r.vd==='CONSIDERAR') return !(room && !over && !(r.xbid>r.mb+1) && (r.vd==='FLIP'?r.roi>=0.25&&r.arvSrc!=='fraca'&&!(r.repHi&&r.roiHi<0.25)&&!window.__dash.zwHigh(r):(r.roi<0.25||r.arvSrc==='fraca'||(r.repHi&&r.roiHi<0.25)||!!window.__dash.zwHigh(r))));   // PROPOSTA 19
-        if(r.vd==='TITULO') return !(room && !over && !(r.xbid>r.mb+1) && (r.vdWas==='FLIP'?r.roi>=0.25:(r.roi<0.25||r.arvSrc==='fraca'||(r.repHi&&r.roiHi<0.25)||!!window.__dash.zwHigh(r))));   // PROPOSTA 8 (+ PROPOSTA 11: obra em faixa): mesma regra, travado por título
-        if(r.vd==='PROCESSO') return !(r.t==='FC' && !(r.cf&&r.cf.opened) && room && !over && !(r.xbid>r.mb+1) && (r.vdWas==='FLIP'?r.roi>=0.25:true));   // Fernando t318u: processo não aberto
-        if(r.vd==='PASSAR') return !( !room || (r.t!=='FC' && over) || /^lote barato/.test(r.vdWhy||'') || /descartada pelo Fernando/.test(r.vdWhy||'') || /^regra do Fernando: casa construída/.test(r.vdWhy||'') || /^leilão cancelado no processo/.test(r.vdWhy||'') );   // PROPOSTA 18 · P21: leilão cancelado no processo   // PROPOSTA 13: processo descartado
-        if(r.vd==='DISPUTADO') return !( room && ((r.t==='FC' && over) || (r.t==='FC' && r.ref==null && window.__dash.isAucDay(r) && r.fjPO>r.mb+1) || r.xbid>r.mb+1 || (r.sala&&r.sala.comps3&&r.sala.v>r.mb+1)) );
-        return true; }).map(r=>r.addr+' '+r.vd).slice(0,5)''')
-    p18 = pg.evaluate(D + ".ITEMS.filter(r=>window.__dash.pre2000(r)&&r.vd!=='PASSAR').map(r=>r.addr+' '+r.vd).slice(0,5)")
-    check(not p18, f'PROPOSTA 18: casa antes de 2000 sempre PASSAR {p18}')
+        const d=window.__dash, T=r.mbT, room = T>0, BR = d.bankRef(r), over = BR!=null && BR>T+1 && !(r.t==='FC'&&d.pubBank(r));   // PROPOSTA 20 + item 4: lance público do banco não rebaixa
+        const zw=r.vdWas||r.vd;
+        if(r.vd==='FLIP'||r.vd==='CONSIDERAR') return !(room && !over && !(r.xbid>T+1) && (r.vd==='FLIP'?r.roi>=0.25&&r.arvSrc!=='fraca'&&!(r.repHi&&r.roiHi<0.25)&&!d.zwHigh(r):(r.roi<0.25||r.arvSrc==='fraca'||(r.repHi&&r.roiHi<0.25)||!!d.zwHigh(r))));   // PROPOSTA 19
+        if(r.vd==='TITULO') return !(room && !over && !(r.xbid>T+1) && (r.vdWas==='FLIP'?r.roi>=0.25:(r.roi<0.25||r.arvSrc==='fraca'||(r.repHi&&r.roiHi<0.25)||!!d.zwHigh(r))));
+        if(r.vd==='PROCESSO') return !(r.t==='FC' && !(r.cf&&r.cf.opened) && room && !over && !(r.xbid>T+1) && (r.vdWas==='FLIP'?r.roi>=0.25:true));
+        if(r.vd==='PASSAR') return !( !room || (r.t!=='FC' && r.ref!=null && r.ref>T+1) || /^lote barato/.test(r.vdWhy||'') || /descartada pelo Fernando/.test(r.vdWhy||'') || /^avalia/.test(r.vdWhy||'') || /^leilão cancelado no processo/.test(r.vdWhy||'') );
+        if(r.vd==='DISPUTADO') return !( room && (r.fl.includes('mlot') || over || (r.t==='FC' && r.ref==null && d.isAucDay(r) && r.fjPO>T+1) || r.xbid>T+1 || (r.sala&&r.sala.comps3&&r.sala.v>T+1)) );
+        return true; }).map(r=>r.addr+' '+r.vd+' '+(r.vdWhy||'').slice(0,60)).slice(0,5)''')
+    p18 = pg.evaluate(D + ".ITEMS.filter(r=>/^regra do Fernando: casa construída/.test(r.vdWhy||'')).map(r=>r.addr).slice(0,5)")
+    n18 = pg.evaluate(D + ".ITEMS.filter(r=>window.__dash.pre2000(r)&&r.vd!=='PASSAR').length")
+    check(not p18 and n18 > 100, f'item 12 (01/12): casa antes de 2000 não é mais PASSAR automático ({n18} entram) {p18}')
     p19 = pg.evaluate(D + ".ITEMS.filter(r=>window.__dash.zwHigh(r)&&r.vd==='FLIP').map(r=>r.addr).slice(0,5)")
     check(not p19, f'PROPOSTA 19: Zillow > 25% acima das vendas nunca FLIP {p19}')
     p21 = pg.evaluate("""(()=>{const d=window.__dash, I=d.ITEMS; const Ds=I.map(r=>d.dossier(r));
@@ -533,13 +536,13 @@ with sync_playwright() as p:
     check(bt['rows'] > 10 and bt['fl'] >= 4 and bt['n'] > 500 and bt['cal'] >= 3 and '÷ ARV' in bt['hdr'] and '÷ Zillow' in bt['hdr'] and '÷ condado' in bt['hdr'], f'backtest em Premissas (÷ARV, ÷Zillow, ÷condado por condado/faixa) e preço esperado recalibrado {bt}')
     # PROPOSTA 11 (16/11): casa grande – obra em faixa (padrão médio/luxo pendente); a conta usa o piso, FLIP só se a ponta alta também der FLIP
     ob = pg.evaluate("""(()=>{const d=window.__dash, I=d.ITEMS, PR=d.PR; const B=I.filter(r=>!/Lote|Terreno/.test(r.ty)&&r.sqft>PR.rhbBig&&r.yr&&r.val);
-      const rate=r=>r.yr>=2020?PR.rhb20:r.yr>=2015?PR.rhb15:r.yr>=2005?PR.rhb05:r.yr>=1995?PR.rhb95:PR.rhbOld;
-      const lo=r=>Math.max(PR.rhbMin,rate(r)*PR.rhbBig)+(r.pool?PR.rhbPool:0), hi=r=>Math.max(PR.rhbMin,rate(r)*r.sqft)+(r.pool?PR.rhbPool:0);
+      const rate=r=>r.yr>=2020?PR.rhb20:r.yr>=2015?PR.rhb15:r.yr>=2005?PR.rhb05:r.yr>=1995?PR.rhb95:PR.rhbOld; const rf=r=>d.pre2000(r)?(PR.roofOld||0):0;   // item 12: telhado antes de 2000
+      const lo=r=>Math.max(PR.rhbMin,rate(r)*PR.rhbBig)+(r.pool?PR.rhbPool:0)+rf(r), hi=r=>Math.max(PR.rhbMin,rate(r)*r.sqft)+(r.pool?PR.rhbPool:0)+rf(r);
       const bad=B.filter(r=>!(Math.abs(r.rep-lo(r))<1&&Math.abs(r.repHi-hi(r))<1)).map(r=>r.id).slice(0,5);
       const flipBad=B.filter(r=>r.vd==='FLIP'&&r.roiHi!=null&&r.roiHi<PR.flip/100).length;
       const small=I.filter(r=>!/Lote|Terreno/.test(r.ty)&&r.sqft&&r.sqft<=PR.rhbBig&&r.repHi).length;
       const m=I.find(r=>/7925 Lake Mabel/i.test(r.addr)); return {n:B.length, bad, flipBad, small, mabel:m?[m.rep,m.repHi,m.vd]:null, opt:!!PR.rhbBig};})()""")
-    check(ob['n'] > 20 and not ob['bad'] and ob['flipBad'] == 0 and ob['small'] == 0 and ob['opt'] and (ob['mabel'] is None or (ob['mabel'][1] == 307965 and ob['mabel'][0] < 307965)), f'obra em faixa (casa grande, padrão médio/luxo pendente; veredito usa o piso) {ob}')
+    check(ob['n'] > 20 and not ob['bad'] and ob['flipBad'] == 0 and ob['small'] == 0 and ob['opt'] and (ob['mabel'] is None or (ob['mabel'][1] in (307965, 307965 + 15000) and ob['mabel'][0] < ob['mabel'][1])), f'obra em faixa (casa grande, padrão médio/luxo pendente; veredito usa o piso) {ob}')
     # PROPOSTA 6 – versão SUBSTITUTA (Fernando t319u, substitui a faixa 57–94% de 14/11): lance oculto com as 2 pontas + histórico do autor na ficha
     p6 = pg.evaluate("""(()=>{const d=window.__dash, I=d.ITEMS; const H=I.filter(r=>r.t==='FC'&&r.ref&&!r.pmax);
       const both=H.every(r=>{const c=d.bankCell(r); return /lance oculto — conferir no dia/.test(c)&&/faixa: ~US\\$ 100 \\(sem disputa\\)/.test(c);});
@@ -572,8 +575,30 @@ with sync_playwright() as p:
       const N=I.find(r=>r.yr>=2000&&r.ty==='Casa'); b.innerHTML=N?d.badges(N):''; return {n:O.length, ok, neg:!/antes de 2000/.test(b.textContent)};})()""")
     import favtrack
     base_it = dict(ty='Casa', vd='FLIP', t='TD', lcN=5, fl=[], wetPct=0, sfhaPct=0, mb=100000, multi=False)
-    check(y2['n'] > 0 and y2['ok'] and y2['neg'] and favtrack.house_qualifies({**base_it, 'yr': 2005}) and not favtrack.house_qualifies({**base_it, 'yr': 1985}),
-          f'casa antes de 2000: fora das sugeridas + selo {y2}')
+    check(y2['n'] > 0 and y2['ok'] and y2['neg'] and favtrack.house_qualifies({**base_it, 'yr': 2005}) and favtrack.house_qualifies({**base_it, 'yr': 1985}),
+          f'casa antes de 2000: selo nas vistas e ENTRA nas sugeridas (item 12, 01/12) {y2}')
+    # 01/12 (Fernando, itens 1–14): selos e degraus novos
+    n1 = pg.evaluate("""(()=>{const d=window.__dash, I=d.ITEMS, PR=d.PR, b=document.createElement('div'); const T=x=>{b.innerHTML=d.badges(x); return b.textContent;};
+      const M=I.filter(r=>r.mb!=null&&r.mbT!=null); const tiers=M.every(r=>r.mb<=r.mb15+1&&r.mb15<=r.mb13+1&&Math.abs(r.mbT-r.mb13)<1);
+      const H=I.filter(r=>d.fedHud(r)); const hud=H.every(r=>T(r).includes(d.FED_TXT)) && !H.some(r=>/banco (dá|da) lance alto/i.test(T(r)));
+      const L=I.filter(r=>r.ip&&/lake/i.test(r.co||r.county||'')); const lake=L.every(r=>T(r).includes(d.LAKE_TXT));
+      const R=I.filter(r=>d.reler(r)); const rel=R.every(r=>/🔁 reler no dia|CAIU ABAIXO DO TETO/.test(T(r))&&(r.vd!=='PASSAR'||!(r.mbT>0)||/áreas úmidas|zona de inundação|avaliação manual|descartada|cancelado/.test(r.vdWhy||'')));
+      const K=I.filter(r=>r.fl.includes('bkchk')); const bk=K.every(r=>/conferir na véspera \(risco de falência\)/.test(T(r))&&r.ref<PR.bkPct/100*r.val+1);
+      const P=I.filter(r=>r.resPrev&&r.resPrev.length); const prev=P.every(r=>/leilão anterior/.test(T(r)));
+      const Z=I.filter(r=>r.zw&&r.zw.bad); const zc=Z.every(r=>/Zestimate contaminado/.test(T(r)));
+      const hdr=(document.querySelector('#hdrr')||document.body).textContent;
+      const lot=I.find(r=>/Lote|Terreno/.test(r.ty)); const ex=lot?d.exitsHtml(lot):'x';
+      return {tiers, n:M.length, hud, nH:H.length, lake, nL:L.length, rel, nR:R.length, bk, nK:K.length, prev, nP:P.length, zc, nZ:Z.length, hdr:/Dados de \d\d\/\d\d\/\d{4} · gerado/.test(hdr), ex:ex.length>20};})()""")
+    check(n1['tiers'] and n1['n'] > 1000, f'item 6: degraus 17/15/13 (mb ≤ mb15 ≤ mb13 = teto de triagem) {n1}')
+    check(n1['hud'] and n1['lake'] and n1['rel'] and n1['bk'] and n1['prev'] and n1['zc'] and n1['hdr'] and n1['ex'] and n1['nP'] > 20 and n1['nK'] > 0,
+          f'itens 1–5, 11, 13, 14: HUD 1 ano, Lake presencial, 🔁 reler no dia, conferir na véspera, leilão anterior, Zestimate contaminado, data no topo, saídas do lote {n1}')
+    import importlib.util as _iu
+    _sp = _iu.spec_from_file_location('ccbuild', str(HERE / 'build.py')); _b = _iu.module_from_spec(_sp); _sp.loader.exec_module(_b)
+    check(not _b.is_hoa_plaintiff('U.S. BANK NATIONAL ASSOCIATION, AS TRUSTEE') and not _b.is_hoa_plaintiff('WELLS FARGO BANK, N.A.')
+          and _b.is_hoa_plaintiff('LAKE PARK HOMEOWNERS ASSOCIATION, INC.') and _b.is_hoa_plaintiff('SUNSET CONDOMINIUM ASSOCIATION INC'),
+          'bug 01/12: "NATIONAL ASSOCIATION" (banco) não é HOA')
+    check(_b.zw_contaminated(250000, {'zillowNote': 'listed on auction.com'}, []) and not _b.zw_contaminated(250000, {}, [180000]) and _b.zw_contaminated(180000, {}, [180500]),
+          'item 11: Zestimate contaminado (plataforma de leilão ou colado no preço de leilão)')
     # PROPOSTA 5 (14/11, aprovada 16/11): processo com vários imóveis – selo "mesmo processo de X" e valores por item (25-CA-005628 Lee)
     mp = pg.evaluate("""(()=>{const d=window.__dash, I=d.ITEMS; const R=I.find(r=>r.id==='FC1528998'), W=I.find(r=>r.id==='FC1523508'); if(!R||!W) return {gone:true};
       const b=document.createElement('div'); b.innerHTML=d.badges(R); const c=document.createElement('div'); c.innerHTML=d.bankCell(W);

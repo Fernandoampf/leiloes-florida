@@ -158,7 +158,7 @@ def _pct(a, b):
 HOUSE_TY = ('Casa', 'Townhouse', 'Condo')
 DEBT_FL = {'mtg', 'jr', 'surv', 'avoid', 'code', 'mlot'}      # dívida que sobrevive / vários lotes no processo
 SUG_MAX = 250000
-YR_MIN = 2000      # PROPOSTA 2: ano de construção mínimo para 'casas sugeridas' (sem ano conhecido: não exclui)
+YR_MIN = 0         # PROPOSTA 2 (16/11) desligada em 01/12: Fernando – casas antes de 2000 entram (com obra/telhado/seguro maiores na conta)
 
 def house_qualifies(it):
     """Regra de sugestão de casa para favoritos (DIARIO 02/11, pedido Fernando). Só leitura do snapshot; não muda conta.

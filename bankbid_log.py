@@ -75,7 +75,11 @@ def day_read(H, aid, today):
     if not e or e.get('d') != today: return None
     rs = [x for x in e['r'] if x[0][:10] == today]
     if not rs: return None
-    x = rs[-1]; return {'at': x[0], 'v': x[2] if isinstance(x[2], (int, float)) else None, 'h': (x[2] == 'Hidden') or None, 'fj': x[1]}
+    x = rs[-1]
+    # 01/12 (Fernando, item 8): maior lance publicado em leituras ANTERIORES a esta (qualquer dia) -> detectar queda no dia
+    prev = [y[2] for y in e['r'] if y is not x and y[0] < x[0] and isinstance(y[2], (int, float))]
+    return {'at': x[0], 'v': x[2] if isinstance(x[2], (int, float)) else None, 'h': (x[2] == 'Hidden') or None, 'fj': x[1],
+            'mx': max(prev) if prev else None, 'n': len(rs)}
 
 def pk_map(H):
     """AID -> autor (mesma chave do histórico por autor), pelo número do processo no índice do PropertyOnion."""

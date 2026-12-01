@@ -613,6 +613,8 @@ const FL = {
  sfha:{l:'Zona de inundação',c:'amb',d:'Parte do lote está em zona especial de inundação da FEMA (A/AE/AH/AO/VE): seguro obrigatório com financiamento, aterro/elevação para construir. Acima do limite das premissas o lote sai de FLIP/CONSIDER.'},
  subst:{l:'Lote abaixo do mínimo (pode não ser edificável)',c:'red',d:'Área ou frente do lote menor que o mínimo do zoneamento. Pode não dar licença para construir (só com variance ou se for “lot of record” anterior à regra). Comps de lotes regulares não valem: ARV limitado ao valor oficial do condado. Confirmar com o zoning da prefeitura antes de dar lance.'},
  hmob:{l:'Opening Bid baixo? (homestead)',c:'amb',d:'Imóvel com homestead: pela lei da Flórida o opening bid do tax deed inclui METADE do valor avaliado, e a lista do RealAuction costuma mostrar só o valor do certificado até o clerk atualizar. O lance inicial real pode ser bem maior — conferir no site do clerk antes de qualquer conta.'},
+ bkchk:{l:'conferir na véspera (risco de falência)',c:'amb',d:'01/12 (Fernando): julgamento bem menor que o valor estimado (abaixo de 60%, premissa bkPct) – o devedor tem equity para pedir falência ou fechar acordo na véspera (3833 Villamore foi cancelada por falência em 30/11). Conferir o processo/PACER na véspera. Só aviso: não muda conta, nota nem veredito.'},
+ survUnk:{l:'1ª hipoteca sobrevive – saldo desconhecido',c:'red',d:'Execução de HOA/2ª hipoteca: a 1ª hipoteca fica com o arrematante, mas o saldo não está na base (sem PropertyOnion e sem valor no processo). O lance máx. NÃO desconta – conferir no title search e lançar firstMtgAmt em data/cases_open.json.'},
  ipres:{l:'Leilão presencial',c:'cool',d:'Foreclosure vendida NO FÓRUM (não no RealAuction): Lake = Tavares, Osceola = Kissimmee, 11h. Depósito de 5% na hora; saldo até 16h. Datas e cancelamentos vêm da lista oficial do clerk (atualizada todo dia).'},
  mlot:{l:'Processo com vários lotes',c:'red',d:'Um só processo de foreclosure cobre vários lotes/parcelas: o julgamento vale para o processo inteiro, não para cada lote. Nunca FLIP/CONSIDER por lote — ver o edital e somar os lotes.'},
  nobid:{l:'Sem Opening Bid',c:'amb',d:'Listagem só no export PropertyOnion, sem julgamento/opening bid do RealAuction. NET/ROI usam o preço esperado do condado (como tax deed) quando houver histórico; senão ficam sem dados até o scrape do clerk.'},
@@ -750,7 +752,7 @@ const FLAGC=['gold','green','red','blue']; const FLAGL={gold:'Dourado',green:'Ve
 
 // ---------------------------------------------------------------- premissas
 const PF=[
- ['Meta de retorno',[['ret','Retorno mínimo (%) – define o lance máx.',0.5],['flip','ROI p/ veredito FLIP (%)',0.5],['lownet','“Lucro baixo” se NET abaixo de (US$)',1000],['tdxp','Tax deed: NET/ROI no preço esperado do leilão (1) ou no lance inicial (0)',1],['stress','Teste de estresse: FLIP/CONSIDERAR só se não der prejuízo com o ARV este % menor',1],['netHouse','Construído: NET mínimo p/ FLIP/CONSIDERAR (US$)',1000]]],
+ ['Meta de retorno',[['ret','Retorno mínimo (%) – define o lance máx.',0.5],['flip','ROI p/ veredito FLIP (%)',0.5],['lownet','“Lucro baixo” se NET abaixo de (US$)',1000],['tdxp','Tax deed: NET/ROI no preço esperado do leilão (1) ou no lance inicial (0)',1],['stress','Teste de estresse: FLIP/CONSIDERAR só se não der prejuízo com o ARV este % menor',1],['netHouse','Construído: NET mínimo p/ FLIP/CONSIDERAR (US$)',1000],['ret15','Teto – 2º degrau: ROI (%)',0.5],['ret13','Teto – 3º degrau: ROI (%) – usado na TRIAGEM (FLIP/CONSIDERAR/DISPUTADO)',0.5],['fedm','EUA/HUD réu: + meses de posse (pedir renúncia ao HUD)',1],['roofOld','Casa antes de 2000: telhado novo (US$) – PREMISSA A CONFIRMAR',500],['hinsOld','Casa antes de 2000: + seguro (pontos %/ano do valor) – PREMISSA A CONFIRMAR',0.1],['bkPct','Sinal “conferir na véspera (falência)” se julgamento < (% do valor)',1],['minN','Mín. de resultados reais p/ frase do banco/condado',1],['floorLo','Lance publicado do autor: sala mínima (% do lance)',1],['floorHi','Lance publicado do autor: sala máxima (% do lance)',1]]],
  ['Escada de retorno – lotes',[['lotS','Lote barato: custo all-in até (US$)',1000],['lotSroi','Lote barato: ROI mínimo (%)',1],['lotSnet','Lote barato: NET mínimo (US$)',500],['lotM','Lote médio: custo all-in até (US$)',1000],['lotMroi','Lote médio: ROI mínimo (%)',1],['supAdd','Subdivisão com oferta alta: + pontos de ROI exigidos (0 = não; valor de venda e posse já descontam a oferta)',1],['wetMax','Áreas úmidas (USFWS NWI): tirar de FLIP/CONSIDER se cobrem ≥ (% do lote)',1],['floodMat','Inundação FEMA A/AE/AH/AO/VE: tirar de FLIP/CONSIDER se cobre ≥ (% do lote)',1]]],
  ['Construir (saída para lotes) — ⚠ premissa pendente do Fernando',[['bMed','Obra padrão MÉDIO (US$/pé² construído) — PREMISSA PENDENTE',1],['bLux','Obra padrão LUXO (US$/pé²) — PREMISSA PENDENTE',1],['bSoft','Licença + impacto + projeto + ligações (US$/casa) — PREMISSA PENDENTE',500],['bSep','Sem rede: fossa + poço (US$) — PREMISSA PENDENTE',500],['bSell','Venda da casa nova: custos (% do preço)',0.5],['bMo','Construir: meses da compra do lote à venda',1],['bCap','Construir: custo do capital (% ao ano)',0.5],['bMarg','Construir: margem mínima da construtora (% do preço)',1]]],
  ['Pacotes (vários lotes da mesma área)',[['pkg','Venda em pacote para construtora: % do valor de venda por lote',1],['pkgM','Venda em pacote: meses de posse',1],['pkgMin','Pacote: mínimo de lotes na mesma área e data',1]]],
@@ -763,7 +765,7 @@ const PF=[
 ];
 const PKEYS=PF.flatMap(g=>g[1].map(f=>f[0]));
 const PDEF={}; const PFALL={qtm:2,tdxp:1,usedom:0,closem:1,hutilLot:50,months:7,monthsLot:3,evm:2,rhb20:5,rhb15:10,rhb05:30,rhb95:35,rhbOld:48,rhbMin:15000,rhbUnk:35000,rhbSqft:1500,rhbPool:5000,rhbBig:3000,cont:20,hins:2,misc:1000,clear:500,qtLot:1200,wra:399,titleP:100,clerk1:3,clerk2:1.5,
- conc:2,commLot:8,capc:8,stress:10,lotS:15000,lotSroi:40,lotSnet:3000,lotM:60000,lotMroi:25,supAdd:0,wetMax:10,floodMat:10,netHouse:25000,pkg:85,pkgM:4,pkgMin:3,bMed:165,bLux:275,bSoft:25000,bSep:15000,bSell:6,bMo:11,bCap:10,bMarg:15}; PKEYS.forEach(k=>PDEF[k]=isFinite(+P[k])?+P[k]:(PFALL[k]??0));
+ conc:2,commLot:8,capc:8,stress:10,lotS:15000,lotSroi:40,lotSnet:3000,lotM:60000,lotMroi:25,supAdd:0,wetMax:10,floodMat:10,netHouse:25000,pkg:85,pkgM:4,pkgMin:3,bMed:165,bLux:275,bSoft:25000,bSep:15000,bSell:6,bMo:11,bCap:10,bMarg:15,ret15:15,ret13:13,fedm:2,roofOld:15000,hinsOld:1,bkPct:60,minN:5,floorLo:105,floorHi:110}; PKEYS.forEach(k=>PDEF[k]=isFinite(+P[k])?+P[k]:(PFALL[k]??0));
 const PKEY='leilao_premissas_v8';   // v8 (out/2026): + pacotes (pkg/pkgM/pkgMin); v7: oferta alta sem +pontos, sem filtro de caixa – reseta premissas antigas
 let PR={...PDEF};
 (()=>{const sv=LS.get(PKEY,null); if(sv&&sv.wetMax===20) delete sv.wetMax;   /* Fernando 09/10: área úmida passa de 20% para 10% */
@@ -774,7 +776,9 @@ const custom=()=>PKEYS.some(k=>PR[k]!==PDEF[k]);
 function rehabMonths(rehab){ return rehab<=0?0: rehab<=10000?1: rehab<=25000?2:3; }
 const needQT = r=> r.t==='TD' || isLand(r);
 // rehab estimate by age AND size (realistic defaults, all editable)
-function rehabFor(r,Q){
+function rehabFor(r,Q){ Q=Q||PR; const x=rehabFor0(r,Q); if(!pre2000(r)||!(Q.roofOld>0)) return x;   // 01/12 item 12: + telhado em casa antes de 2000
+ const add=Q.roofOld; return {...x, v:x.v+add, lo:x.lo!=null?x.lo+add:x.lo, hi:x.hi!=null?x.hi+add:x.hi, why:x.why+' + telhado novo '+money(add)+' (antes de 2000 – premissa roofOld)'}; }
+function rehabFor0(r,Q){
  Q=Q||PR;
  if(isLand(r)) return {v:0,why:'terreno – sem reforma'};
  if(!r.yr) { const v=Q.rhbUnk+(r.pool?Q.rhbPool:0); return {v,why:'ano desconhecido: '+money(Q.rhbUnk)+(r.pool?' + piscina '+money(Q.rhbPool):'')}; }
@@ -796,13 +800,14 @@ function exitParts(r,rehab,ev,Q){
  else { base=Q.months; parts=[['posse padrão',Q.months]]; }
  if(needQT(r) && Q.qtm){ base+=Q.qtm; parts.push(['quiet title',Q.qtm]); }
  if(ev && Q.evm){ base+=Q.evm; parts.push(['despejo',Q.evm]); }
+ if(Q.fedm && fedHud(r)){ base+=Q.fedm; parts.push(['EUA/HUD réu: pedir renúncia ao HUD',Q.fedm]); }   // 01/12 item 2
  return {months:base,parts};
 }
 function holdMonth(r,arv,Q){
  Q=Q||PR; const land=isLand(r);
  // built: the owner's bill usually carries homestead/Save Our Homes caps that end with the sale → never below htax % of value
  const tax = r.tax ? (land ? r.tax : Math.max(r.tax, arv*Q.htax/100))/12 : arv*Q.htax/100/12;
- const ins = land?0: arv*Q.hins/100/12;
+ const ins = land?0: arv*(Q.hins+(pre2000(r)?(Q.hinsOld||0):0))/100/12;   // 01/12 item 12: seguro mais caro antes de 2000
  const util = land?Q.hutilLot:Q.hutil;
  const assoc = (r.man&&r.man.holdYr) ? r.man.holdYr/12 : 0;   // researched HOA / CDD / club dues (manual valuation)
  return {tax,ins,util,assoc,total:tax+ins+util+assoc,taxReal:!!r.tax && (land || r.tax>=arv*Q.htax/100)};
@@ -983,7 +988,7 @@ function bankRef(r){ if(r.t!=='FC') return r.ref; if(!isAucDay(r)) return null; 
 function realisticBid(r,o){
  r.belowJ=false;
  const optimistic = PR.tdxp===0 && (r.t==='TD' || r.nobid);
- const RF = bankRef(r);   // PROPOSTA 20: FC antes do dia = sem lance do banco
+ const RF = (r.t==='FC' && reler(r)) ? null : bankRef(r);   // PROPOSTA 20: FC antes do dia = sem lance do banco · 01/12 item 4: lance público acima do teto = reler no dia
  let x = RF!=null ? +RF : 0;
  if(!optimistic){
   const fmb = XBID_MB[r.t]!=null ? XBID_MB[r.t] : 0.55;
@@ -1039,7 +1044,7 @@ function cfSeals(r){ const c=r.cf; if(!c||!c.opened) return []; const S=[], d=x=
  if(c.saleCancelled) S.push(['red','leilão cancelado no processo','Pedido de cancelamento deferido'+(c.saleCancelledAt?' em '+d(c.saleCancelledAt):'')+' – o leilão de '+d(c.saleDate||r.date)+' não acontece']);
  if(c.bkActive) S.push(['red','falência ativa','Falência de devedor com suspensão (stay) sem ordem de levantamento vista no processo: venda durante a suspensão é nula – conferir no PACER antes do lance']);
  if(c.bkSerial) S.push(['red','falência em série','Devedor com '+(Array.isArray(c.bankruptcy)?c.bankruptcy.length:'várias')+' falências seguidas: o leilão pode cair de novo e a venda pode ser anulada se houver nova falência antes']);
- if(c.fed) S.push(['red',(c.fedDays===120?'120 dias':'1 ano')+' de resgate federal','Réu federal (EUA/HUD/IRS/SBA) no processo: 28 USC 2410(c) – os EUA podem resgatar o imóvel '+(c.fedDays===120?'por 120 dias (crédito HUD/FHA)':'por 1 ano')+' depois da venda'+(c.fedDisclaimer?' (HUD apresentou renúncia de interesse – conferir)':'')]);
+ if(c.fed) S.push(['red',c.fedDays===120?'120 dias de resgate (lien do IRS)':FED_TXT,c.fedDays===120?'Só lien do IRS entre os réus federais: 28 USC 2410(c) dá 120 dias de resgate.':'EUA/HUD réu no processo: 28 USC 2410(c) reserva aos EUA o resgate por 1 ano depois da venda. Pedir renúncia ao HUD e somar '+PR.fedm+' meses de posse (premissa fedm). Não muda o veredito. Na nossa base 62% das casas com HUD réu foram a terceiro, a ~73–75% do valor (Fernando, 01/12).'+(c.fedDisclaimer?' HUD apresentou renúncia CONDICIONAL – conferir a sentença (ela costuma reservar o resgate).':'')]);
  if(c.heirs) S.push(['red','devedor falecido – herdeiros','Devedor falecido/espólio/herdeiros no processo: risco de título (citação de herdeiros, contestação depois da venda)']);
  if(c.forgery) S.push(['red','alegação de falsificação','Réu apresentou declaração de falsificação no processo: risco de anulação/litígio']);
  if(c.contested&&!c.forgery) S.push(['amb','processo contestado','Processo com contestação/reconvenção/recurso: risco de anulação ou atraso']);
@@ -1054,7 +1059,7 @@ function cfSeals(r){ const c=r.cf; if(!c||!c.opened) return []; const S=[], d=x=
  if(c.cancelRisk&&!c.bkActive&&!c.bkSerial) S.push(['red','risco alto de cancelamento','Falência do devedor e/ou remarcações repetidas no processo: o leilão pode cair de novo']);
  if(c.fjPartial) S.push(['amb','julgamento parcial ≥ '+money(c.fjPartial),'Valor do Final Judgment lido só em parte (página 1, soma de linhas ou comentário do docket): é no mínimo '+money(c.fjPartial)+' – conferir o total no documento. Não substitui o julgamento oficial da lista']);
  if(c.fjOld) S.push(['amb','julgamento de '+c.fjOld,'Final Judgment de '+c.fjOld+': o valor não inclui os juros desde então']);
- if(c.fedDisclaimer&&!c.fed) S.push(['blu','governo renunciou (exceto sobra)','EUA/HUD apresentou renúncia de interesse no imóvel, exceto quanto à sobra do leilão: sem prazo de resgate federal']);
+ if(c.fedDisclaimer&&!c.fed) S.push(['red',FED_TXT,'HUD/EUA apresentou renúncia CONDICIONAL (exceto sobra); a sentença costuma reservar o resgate de 1 ano (PROPOSTA 25) – conferir a sentença. Não muda o veredito.']);
  if(c.cancelPending) S.push(['red','pedido de cancelamento pendente','Pedido para cancelar o leilão ainda sem decisão no processo']);
  if(c.fjMulti) S.push(['amb','vários julgamentos no processo','Mais de um Final Judgment (emendas): o valor lido pode não ser o vigente – conferir']);
  if(c.fjDiff) S.push(['amb','FJ do processo '+money(c.fjDiff[0])+' ≠ lista','O Final Judgment lido no processo ('+money(c.fjDiff[0])+') difere do julgamento publicado pelo RealAuction ('+money(c.fjDiff[1])+'): vale o número oficial da lista – conferir']);
@@ -1072,12 +1077,12 @@ const pre2000 = r=> RES_TY.includes(r.ty) && r.yr>1800 && r.yr<2000;
 // PROPOSTA 19 (Fernando, 17/11 – aprovada): Zillow > 25% acima da mediana das vendas vizinhas (≥ 3 vendas, 12 meses) → no máximo CONSIDERAR até o Fernando confirmar (zillowOk no valuations_manual.json)
 function zwHigh(r){ const z=r.zw&&r.zw.v, s=r.ns&&r.ns.n>=3?r.ns.med:null; if(!z||!s||r.zw.ok||r.arvSrc!=='zillow') return null; const x=z/s-1; return x>0.25?{z:z,s:s,n:r.ns.n,x:x}:null; }
 function verdict(r){ let V=verdict0(r);
- if(pre2000(r)) return {vd:'PASSAR', why:'regra do Fernando: casa construída em '+r.yr+' (antes de 2000) – nunca FLIP (pela conta seria '+VDL[V.vd]+')', sub:'regra do Fernando · antes de 2000', was:V.vd, p2000:1};
+ // 01/12 (Fernando, item 12): casa antes de 2000 ENTRA (fim do PASSAR automático da P18); a conta leva telhado e seguro maiores
  const zh=zwHigh(r);
  if(V.vd==='FLIP' && zh) V={vd:'CONSIDERAR', why:'Zillow '+money(zh.z)+' está '+nf(zh.x*100)+'% acima da mediana de '+zh.n+' vendas vizinhas ('+money(zh.s)+'): no máximo CONSIDERAR até o Fernando confirmar o Zillow (zillowOk) – pela conta seria FLIP – '+V.why, sub:'Zillow acima das vendas – conferir', zwHi:'FLIP'};
  if(V.vd==='FLIP' && r.repHi && r.roiHi!=null && r.roiHi<PR.flip/100) V={vd:'CONSIDERAR', why:'obra em faixa '+money(r.rep)+' – '+money(r.repHi)+' (padrão médio/luxo pendente): FLIP no piso, mas com a obra máxima o ROI cai para '+pct(r.roiHi)+' – '+V.why, sub:'obra em faixa', obra:'FLIP'};   // PROPOSTA 11
  if(V.vd==='FLIP' && r.arvSrc==='fraca') V={vd:'CONSIDERAR', why:'estimativa fraca (sem Zillow e sem 3 vendas vizinhas de 12 meses): o ROI daria FLIP – '+V.why, sub:'estimativa fraca – nunca FLIP', weak:'FLIP'};   // PROPOSTA 7
- if(isAucDay(r) && (V.vd==='FLIP'||V.vd==='CONSIDERAR') && r.t==='FC' && r.ref==null && r.fjPO && r.mb>0 && r.fjPO>r.mb+1) V={vd:'DISPUTADO', why:'julgamento estimado (PropertyOnion: POV − equity) '+money(r.fjPO)+' acima do lance máx. '+money(r.mb)+' – estimativa só piora, nunca melhora; conferir o julgamento oficial', sub:'julg. estimado (PO) acima do máx.', poJ:1};   // PROPOSTA 9
+ if(isAucDay(r) && (V.vd==='FLIP'||V.vd==='CONSIDERAR') && r.t==='FC' && r.ref==null && r.fjPO && r.mbT>0 && r.fjPO>r.mbT+1) V={vd:'DISPUTADO', why:'julgamento estimado (PropertyOnion: POV − equity) '+money(r.fjPO)+' acima do teto de triagem '+money(r.mbT)+' – estimativa só piora, nunca melhora; conferir o julgamento oficial', sub:'julg. estimado (PO) acima do máx.', poJ:1};   // PROPOSTA 9
  // Fernando t318u (16/11): foreclosure só vira FLIP/CONSIDER depois de aberto o processo no clerk (réus, julgamento oficial, falência, 1ª hipoteca)
  if((V.vd==='FLIP'||V.vd==='CONSIDERAR') && r.t==='FC' && !(r.cf&&r.cf.opened)){ const tl=titleLock(r); return {vd:'PROCESSO', why:'processo não aberto'+(r.cfWhy?' ('+r.cfWhy+')':'')+': o veredito seria '+VDL[V.vd]+(tl?' e ainda tem trava de título ('+tl.join(', ')+')':'')+' – '+V.why+'. Abrir o processo no clerk: autor/advogado, réus (EUA/HUD/VA/SBA = resgate federal de 1 ano; HOA; outros credores), data e valor do Final Judgment, falência, remarcações, e se a hipoteca executada é a 1ª', sub:'seria '+VDL[V.vd]+(tl?' · + título':''), was:V.vd, cfLock:1}; }
  if(V.vd==='FLIP'||V.vd==='CONSIDERAR'){ const tl=titleLock(r); if(tl) return {vd:'TITULO', why:'trava de título ('+tl.join(', ')+'): o veredito seria '+VDL[V.vd]+' – '+V.why+'. Conferir título/registro e marcar titleOk no valuations_manual.json', sub:'seria '+VDL[V.vd], was:V.vd}; } return V; }
@@ -1089,19 +1094,21 @@ function verdict0(r){
    if((r.geo.wetPct||0)>=wm) return {vd:'PASSAR', why:'áreas úmidas cobrem '+nf(r.geo.wetPct)+'% do lote (USFWS NWI; limite '+wm+'%) – pode não ser edificável', geo:1};
    if((r.geo.sfhaPct||0)>=fm) return {vd:'PASSAR', why:'zona de inundação FEMA '+Object.keys(r.geo.fz||{}).filter(z=>/^(A|AE|AH|AO|A99|AR|VE|V)$/.test(z)).join('/')+' cobre '+nf(r.geo.sfhaPct)+'% do lote (limite '+fm+'%)', geo:1}; }
  if(r.roi==null || r.mb==null) return {vd:'PASSAR', why:'sem dados'};
- if(!(r.mb>0)) return {vd:'PASSAR', why:'nenhum lance atende: '+(r.mbWhy||nf(PR.ret)+'%')};
+ if(!(r.mbT>0)) return {vd:'PASSAR', why:'nenhum lance atende nem no degrau de '+nf(PR.ret13)+'%: '+(r.mbTWhy||r.mbWhy||'')};
  if(r.fl.includes('mlot') && r.t==='FC') return {vd:'DISPUTADO', why:'processo com vários lotes'+(r.mlot&&r.mlot.n?' ('+r.mlot.n+')':'')+': julgamento '+(r.mlot&&r.mlot.fj?money(r.mlot.fj):'do processo')+' vale para o processo inteiro – não é FLIP de um lote só', sub:'vários lotes'};
- if(r.t!=='FC' && r.ref!=null && r.ref>r.mb+1) return {vd:'PASSAR', why:'lance inicial '+money(r.ref)+' acima do lance máx. '+money(r.mb)};
- if(r.t==='FC' && bankRef(r)!=null && bankRef(r)>r.mb+1) return {vd:'DISPUTADO', why:(r.bd&&r.bd.v>0?'lance do banco hoje '+money(bankRef(r)):'julgamento '+money(r.ref))+' acima do lance máx. – banco pode aceitar menos (leilão hoje)', sub:'banco pode aceitar menos'};   // PROPOSTA 20: só no dia
- if(r.xbid!=null && r.xbid>r.mb+1) return {vd:'DISPUTADO', why:'preço esperado '+money(r.xbid)+' acima do lance máx. – há espaço até '+money(r.mb)+', mas é provável perder na disputa'};
- if(r.sala && r.sala.comps3 && r.sala.v>r.mb+1 && r.sala.v>(r.xbid||0)) return {vd:'DISPUTADO', why:'preço provável pela sala '+money(r.sala.v)+' ('+nf(r.sala.idx,2)+' × valor, '+r.sala.lvl+') acima do lance máx. – há espaço até '+money(r.mb)+', mas a sala tende a pagar mais', sub:'pela sala'};
+ if(r.t!=='FC' && r.ref!=null && r.ref>r.mbT+1) return {vd:'PASSAR', why:'lance inicial '+money(r.ref)+' acima do teto de triagem ('+nf(PR.ret13)+'%) '+money(r.mbT)};
+ // 01/12 (Fernando, item 4): lance PÚBLICO do banco acima do teto NÃO rebaixa (ele quase sempre baixa no dia) – selo 🔁 reler no dia.
+ // Só o lance oculto no dia (referência = julgamento) continua como antes.
+ if(r.t==='FC' && !pubBank(r) && bankRef(r)!=null && bankRef(r)>r.mbT+1) return {vd:'DISPUTADO', why:'julgamento '+money(r.ref)+' acima do teto de triagem '+money(r.mbT)+' – banco pode aceitar menos (leilão hoje, lance oculto)', sub:'banco pode aceitar menos'};   // PROPOSTA 20: só no dia
+ if(r.xbid!=null && r.xbid>r.mbT+1) return {vd:'DISPUTADO', why:'preço esperado '+money(r.xbid)+' acima do teto de triagem ('+nf(PR.ret13)+'%) – há espaço até '+money(r.mbT)+', mas é provável perder na disputa'};
+ if(r.sala && r.sala.comps3 && r.sala.v>r.mbT+1 && r.sala.v>(r.xbid||0)) return {vd:'DISPUTADO', why:'preço provável pela sala '+money(r.sala.v)+' ('+nf(r.sala.idx,2)+' × valor, '+r.sala.lvl+') acima do teto de triagem – há espaço até '+money(r.mbT)+', mas a sala tende a pagar mais', sub:'pela sala'};
  // a cheaper expected price can land in a stricter rung of the lot ladder (e.g. under US$ 15k all-in: 40% and US$ 3k NET)
  if(isLand(r) && r.inv!=null && r.inv<=PR.lotS){
   const need=(PR.lotSroi+(r.fl.includes('supH')?PR.supAdd:0))/100;
   if(r.roi<need) return {vd:'PASSAR', why:'lote barato: ROI '+pct(r.roi)+' abaixo de '+pct(need)+' no preço esperado'};
   if(r.net<PR.lotSnet) return {vd:'PASSAR', why:'lote barato: NET '+money(r.net)+' abaixo de '+money(PR.lotSnet)};
  }
- return {vd: r.roi>=PR.flip/100 ? 'FLIP' : 'CONSIDERAR', why:'preço esperado '+money(r.xbid)+' ≤ lance máx. '+money(r.mb)+' ('+(r.mbWhy||'')+')'};
+ return {vd: r.roi>=PR.flip/100 ? 'FLIP' : 'CONSIDERAR', why:'preço esperado '+money(r.xbid)+' ≤ teto de triagem '+money(r.mbT)+' ('+nf(PR.ret13)+'%: '+(r.mbTWhy||'')+') · teto padrão '+nf(PR.ret)+'% '+money(r.mb)};
 }
 const VDL={FLIP:'FLIP',CONSIDERAR:'CONSIDER',DISPUTADO:'CONTESTED',PASSAR:'NO ROOM',TITULO:'CONFERIR TÍTULO',PROCESSO:'CONFERIR PROCESSO'};
 function vdTxt(r,long){
@@ -1112,6 +1119,9 @@ function vdTxt(r,long){
 function vdHtml(r,long){ return '<span class="vd '+r.vd+'" title="'+esc(r.vdWhy||'')+'">'+vdTxt(r,long)+'</span>'+(long&&r.vdSub?'<span class="mini c-amber" style="margin-left:4px">'+esc(r.vdSub)+'</span>':''); }
 function evaluate(r){
  applySanity(r);
+ // 01/12 (Fernando, item 14): selo "conferir na véspera (risco de falência)" com o julgamento e o valor EXIBIDOS (depois do sanity). Só aviso: não muda conta nem veredito.
+ r.fl=(r.fl||[]).filter(f=>f!=='bkchk');
+ if(r.t==='FC' && r.ref!=null && r.val && r.ref<(PR.bkPct||60)/100*r.val) r.fl.push('bkchk');
  if(r.hist && r.hist.length && !r.fl.includes('rebid')) r.fl.push('rebid');
  if(r.t==='TD' && r.plaint && /(CITY|TOWN|VILLAGE) OF/i.test(r.plaint) && !r.fl.includes('code') && !r.fl.includes('cityL')) r.fl.push('cityL');
  const o=base(r); r._o=o; const arv=o.arv; r.rep=o.rehab; r.repw=o.rehabWhy; r.repHi=o.rehabHi;
@@ -1126,18 +1136,21 @@ function evaluate(r){
  r.ttf = o.months;
  r.hmo = arv ? holdMonth(r,arv).total : null;
  r.dep = null;
- if(!arv){ r.floor=r.mb=r.be=r.r70=null; r.net=r.roi=r.inv=r.roiA=null; r.jmax=false; r.cush=r.refPct=null; r.eqPct=null; r.xroi=r.xbid=r.roi0=r.net0=r.roiXp=r.cash=r.refU=r.refx=null; }
+ if(!arv){ r.mb15=r.mb13=r.mbT=r.mbTWhy=null; r.floor=r.mb=r.be=r.r70=null; r.net=r.roi=r.inv=r.roiA=null; r.jmax=false; r.cush=r.refPct=null; r.eqPct=null; r.xroi=r.xbid=r.roi0=r.net0=r.roiXp=r.cash=r.refU=r.refx=null; }
  else {
   const RB=ruleBid(r,o); r.floor=RB.b; r.mb=Math.max(0,r.floor); r.mbWhy=RB.w; r.be=bidAt(r,0,o); r.r70=0.70*arv-o.rehab;
   // researched (manual) valuation: its bid ceiling caps the formula's max bid (the lower one wins)
   r.mbF=r.mb; if(r.man){ if(r.man.ceiling!=null) r.mb=Math.min(r.mb,r.man.ceiling); else if(r.man.pass) r.mb=Math.min(r.mb,Math.max(0,(r.ref||1)-1)); }
+  // 01/12 (Fernando, item 6): teto em 3 degraus – 17% (padrão), 15% e 13%; NET mínimo e estresse valem em cada um; triagem = 13%
+  { const Q0=o.pr||PR, T=k=>{ const R=ruleBid(r,{...o,pr:{...Q0,ret:Q0[k]}}); let b=Math.max(0,R.b); if(r.man){ if(r.man.ceiling!=null) b=Math.min(b,r.man.ceiling); else if(r.man.pass) b=Math.min(b,Math.max(0,(r.ref||1)-1)); } return [b,R.w]; };
+    const a=T('ret15'), c=T('ret13'); r.mb15=Math.max(r.mb,a[0]); r.mb13=Math.max(r.mb15,c[0]); r.mbT=r.mb13; r.mbTWhy=c[1]; }
   r.xbid=realisticBid(r,o); compAdjust(r,o); salaPrice(r,o); r.refU=r.xbid!=null?r.xbid:r.ref; r.refx=null;
   if(r.xbid!=null){ const p=pnl(r,r.xbid,o); r.net=p.net; r.roi=p.roi; r.inv=p.inv; r.xroi=p.roi; }
   else { r.net=r.roi=r.inv=r.xroi=null; }
   r.roiHi = (r.repHi && r.xbid!=null) ? pnl(r,r.xbid,{...o, rehab:r.repHi}).roi : null;   // PROPOSTA 11: ROI com a obra no topo da faixa
   if(r.ref!=null){ const p0=pnl(r,r.ref,o); r.roi0=p0.roi; r.net0=p0.net; } else r.roi0=r.net0=null;
   r.roiXp=(r.xp&&r.xp.v)?pnl(r,r.xp.v,o).roi:null;
-  r.jmax = bankRef(r)!=null && bankRef(r)>r.r70;   // PROPOSTA 20: FC só no dia
+  r.jmax = !reler(r) && bankRef(r)!=null && bankRef(r)>r.r70;   // PROPOSTA 20: FC só no dia
   r.cush = r.xbid!=null ? (r.floor-r.xbid)/arv : null;
   r.refPct = r.ref!=null ? r.ref/arv : null;
   r.xPct = r.xbid!=null ? r.xbid/arv : null;
@@ -1402,7 +1415,7 @@ const femaUrl = r=> 'https://msc.fema.gov/portal/search?AddressQuery='+encodeURI
 const nwiUrl = 'https://fwsprimary.wim.usgs.gov/wetlands/apps/wetlands-mapper/';
 // ---------------------------------------------------------------- header, disclaimers
 const dd = fdate(TODAY);
-function hdr(){ $('#hdrr').innerHTML='Dados de <b>'+dd+'</b> · retorno mín. <b>'+pctp(PR.ret)+'</b> · FLIP ≥ <b>'+pctp(PR.flip)+'</b> · <b>'+nf(ITEMS.length)+'</b> no arquivo · '+nf(new Set(ITEMS.map(r=>r.cs)).size)+' condados'+(custom()?'<span class="pbadge">premissas personalizadas</span>':''); }
+function hdr(){ $('#hdrr').innerHTML=dataAgeHtml()+' · retorno mín. <b>'+pctp(PR.ret)+'</b> · FLIP ≥ <b>'+pctp(PR.flip)+'</b> · <b>'+nf(ITEMS.length)+'</b> no arquivo · '+nf(new Set(ITEMS.map(r=>r.cs)).size)+' condados'+(custom()?'<span class="pbadge">premissas personalizadas</span>':''); }
 hdr();
 const DISC='<b>Aviso:</b> dados de terceiros (sites de leilão RealAuction dos condados, Tranzon, Tesouro dos EUA, PropertyOnion, cadastro do DOR/Property Appraisers, FDOH, Redfin/Zillow) coletados até '+dd+'. Valores, ocupação, hipotecas, água/esgoto, aluguel e riscos são <b>estimativas e podem estar errados ou desatualizados</b>; leilões são cancelados com frequência. <b>Verifique tudo no Clerk (processo/edital) e no Property Appraiser do condado antes de dar qualquer lance</b>, faça busca de título e visite o imóvel. Não é recomendação de investimento. Todos os valores em dólares americanos (US$). Fotos de satélite ao vivo: Esri, Vantor, Earthstar Geographics e GIS User Community.';
 $('#discfull').innerHTML=DISC; $('#disc2').innerHTML=DISC;
@@ -1597,6 +1610,71 @@ function val3Html(r){ if(isLand(r)) return ''; const z=r.zw, n=r.ns, mis=valMis(
   cell('Condado (só conferir)', r.jv?money(r.jv):'—', r.jv?('just value · ÷0,85 = '+money(cty85(r))):'')+'</div>';
  if(n&&n.l&&n.l.length) h+='<table class="mini" style="width:100%;margin-top:6px"><tr><th style="text-align:left">Endereço</th><th>Data</th><th>Preço</th><th>pé²</th><th>dist.</th></tr>'+n.l.map(c=>'<tr><td>'+esc(c[0])+'</td><td>'+esc(c[1])+'</td><td>'+money(c[2])+'</td><td>'+nf(c[3])+'</td><td>'+(c[4]==null?'—':nf(c[4],1)+' mi')+'</td></tr>').join('')+'</table><span class="mini">Vendas qualificadas do cadastro estadual (DOR NAL) – janela de 12 meses até o fim do rol de vendas; pé² do imóvel '+(n.size?nf(n.size):'—')+' ±20%.</span>';
  return h+'</div>'; }
+
+// ===================== 01/12/2026 – decisões do Fernando (itens 1–14) e PROPOSTAS 22–31 =====================
+var FED_TXT='resgate de 1 ano (28 USC 2410(c)) — pedir renúncia ao HUD; somar 2–3 meses';
+var LAKE_TXT='PRESENCIAL — Tavares, 5% na hora, saldo até 16h';
+function pnum(v){ if(v==null) return null; if(typeof v==='number') return v; const t=String(v).replace(/[$,\s]/g,''); return t!==''&&isFinite(+t)?+t:null; }
+// réu federal: processo aberto (cf) ou pista da lista pública (cfP); IRS sozinho = 120 dias, EUA/HUD = 1 ano
+function fedInfo(r){ const c=(r.cf&&r.cf.opened)?r.cf:null;
+ if(c&&(c.fed||c.fedDisclaimer)) return {irs:c.fed&&c.fedDays===120, src:'processo', disc:!!c.fedDisclaimer};
+ const P=r.cfP; if(P&&P.fed&&P.fed.length) return {irs:P.fed.every(t=>/INTERNAL REVENUE|TREASURY/.test(t)), src:'lista', disc:false};
+ return null; }
+function fedHud(r){ const f=fedInfo(r); return !!(f&&!f.irs); }
+// lance PÚBLICO do autor: no dia = releitura de hoje (bd.v); antes = lista (pmax)
+function pubBank(r){ if(r.t!=='FC') return null; if(isAucDay(r)&&r.bd&&r.bd.v>0) return +r.bd.v; const v=pnum(r.pmax); return v>0?v:null; }
+// item 4: lance público acima do teto de triagem -> não rebaixa; "🔁 reler no dia"
+function reler(r){ const v=pubBank(r); return !!(v && r.mbT!=null && r.mbT>0 && v>r.mbT+1); }
+// item 8: no dia, o lance relido caiu para o teto ou abaixo, depois de uma leitura acima
+function caiu(r){ if(r.t!=='FC'||!isAucDay(r)||!r.bd||!(r.bd.v>0)||r.mbT==null) return null; const before=Math.max(r.bd.mx||0, pnum(r.pmax)||0);
+ if(r.bd.v<=r.mbT+1 && before>r.mbT+1) return {v:r.bd.v, from:before, tier:r.bd.v<=r.mb+1?nf(PR.ret)+'%':r.bd.v<=r.mb15+1?nf(PR.ret15)+'%':nf(PR.ret13)+'%'}; return null; }
+function tiersMini(r){ if(r.mb==null) return ''; return nf(PR.ret15)+'% '+money(r.mb15)+' · '+nf(PR.ret13)+'% '+money(r.mb13); }
+// P22: data real dos dados + aviso vermelho com mais de 24 h
+function dataAgeHtml(){ const ts=M.builtTs, h=ts?(Date.now()-ts)/36e5:null;
+ return 'Dados de <b>'+fdate(M.dataDate)+'</b> · gerado <b>'+esc(M.built||'—')+' ET</b>'+(h!=null&&h>24?' <span class="bdg red" title="O painel foi gerado há '+nf(h)+' h: datas, julgamentos e cancelamentos podem ter mudado – conferir no condado.">⚠ dados com mais de 24 h ('+nf(h)+' h)</span>':''); }
+// P23: resultado oficial do leilão (results.py, FNC=UPDATE) e leilões anteriores do mesmo processo
+function resLbl(e){ if(!e) return ''; return fdate(e.d)+': '+(e.st==='sold'?('vendido '+(e.to==='3P'?'a terceiro':e.to==='PL'?'ao banco/autor':'')+' por '+money(e.v)):e.st==='cxl'?'cancelado'+(e.why?' ('+e.why+')':''):(e.why||'sem venda')); }
+function ctyCxl(r){ const a=ARES[r.cs+'|'+r.t]; return a&&a.n>=PR.minN?{p:(a.cxl||0)/a.n,n:a.n,cxl:a.cxl||0}:null; }
+// item 9: comportamento do banco por autor (histórico real; amostra mínima PR.minN)
+function bankBeh(r){ if(r.t!=='FC'||!r.pk) return []; const P=(M.plh||{})[r.pk], B=(M.bbs||{})[r.pk], nm=r.pk.toLowerCase().replace(/\b\w/g,c=>c.toUpperCase()), out=[];
+ if(P&&P.released>=PR.minN&&P.relA) out.push(nm+' solta a terceiro ~'+nf(P.relA*100)+'% do valor avaliado ('+P.released+' vendas a terceiro de '+P.n+' resultados)');
+ if(P&&P.kept>=PR.minN&&P.keptJ) out.push(nm+' fica com o imóvel a ~'+nf(P.keptJ*100)+'% do julgamento ('+P.kept+' casos)');
+ if(B&&B.n>=PR.minN) out.push(nm+' cancela ~'+nf(100*B.pulled/B.n)+'% ('+B.pulled+' de '+B.n+' leilões) · vai a terceiro '+nf(100*B.third/B.n)+'%');
+ return out; }
+// item 10: sala esperada por condado (terceiro paga X% do valor avaliado) + piso pelo lance publicado do autor
+function salaCty(r){ if(r.t!=='FC'&&r.t!=='TD') return null; const k=isLand(r)?'L':'B', cand=[[r.cs+'|'+r.t+'|'+k,r.co],[r.cs+'|'+r.t,r.co+' (todos os tipos)'],['*|'+r.t+'|'+k,'Flórida']];
+ for(const [key,lbl] of cand){ const a=ARES[key]; if(a&&a.nrav>=PR.minN&&a.rav_med){ const pv=pubBank(r);
+   return {idx:a.rav_med, lo:a.rav_p25, hi:a.rav_p75, n:a.nrav, lbl, v:r.av?Math.round(a.rav_med*r.av):null, fl:pv?[Math.round(pv*PR.floorLo/100),Math.round(pv*PR.floorHi/100)]:null, pv}; } }
+ return null; }
+function salaCtyTxt(S,r){ if(!S) return ''; return 'Sala esperada ('+S.lbl+'): terceiro paga ~'+nf(S.idx*100)+'% do valor avaliado (faixa '+nf((S.lo||S.idx)*100)+'–'+nf((S.hi||S.idx)*100)+'%, '+S.n+' vendas a terceiro reais)'+(S.v?' → ~'+money(S.v)+' sobre o avaliado '+money(r.av):' (sem valor avaliado no leilão)')+(S.fl?' · com lance publicado do autor '+money(S.pv)+': piso ~'+money(S.fl[0])+'–'+money(S.fl[1])+' ('+nf(PR.floorLo)+'–'+nf(PR.floorHi)+'%, regra do Fernando)':''); }
+function seals01(r){ const b=[], B=(c,t,tip)=>b.push('<span class="bdg '+c+'" title="'+esc(tip||'')+'">'+esc(t)+'</span>');
+ const F=fedInfo(r); if(F&&F.src==='lista') B('red',F.irs?'120 dias de resgate (lien do IRS) – pista':FED_TXT,'Pista da lista pública de réus (parcial, "et al"): réu federal '+((r.cfP&&r.cfP.fed)||[]).join(', ')+'. Conferir no processo. Não muda o veredito.');
+ if(r.t==='FC'&&r.cs==='lake'&&!(r.ip&&r.ip.co==='lake')) B('cool',LAKE_TXT,'Foreclosure de Lake é presencial no fórum de Tavares (lake.realforeclose.com offline): 5% na hora em cheque administrativo, saldo até 16h. Status pelo calendário do clerk (foreclosurecalendar.lakecountyclerkfl.gov).');
+ if(r.ip&&r.ip.co==='lake') B('cool','status: calendário do clerk'+(r.ip.listDate?' ('+fdate(r.ip.listDate)+')':''),'Data e cancelamento lidos do calendário oficial do clerk de Lake (sale_details); leilões cancelados lá saem do painel.');
+ const c=caiu(r); if(c) B('grn','⚡ CAIU ABAIXO DO TETO ('+c.tier+')','Lance do banco relido hoje '+money(c.v)+' (antes '+money(c.from)+'): agora no teto de '+c.tier+' ou abaixo.');
+ else if(reler(r)) B('amb','🔁 reler no dia','Lance publicado do autor '+money(pubBank(r))+' acima do teto de triagem '+money(r.mbT)+'. Regra do Fernando (01/12): não rebaixa – o banco quase sempre baixa no dia (312 Lake Smart, 30/11: 376,8k → 208,9k). Reler às 8h e ~1h antes do lote.');
+ if(r.zw&&r.zw.bad) B('amb','Zestimate contaminado','Casa anunciada em plataforma de leilão ou Zestimate colado no preço de leilão ('+r.zw.bad+'): área e valor vêm errados. ARV pelas vendas fechadas qualificadas (DOR código 01 = venda de mercado; exclui leilão/REO/tax deed).');
+ if(r.ty==='Comercial'&&/Comercial pelo código/.test(r.tsrc||'')) B('amb','comercial pelo código DOR',r.tsrc);
+ if(r.res) B(r.res.st==='sold'?'gld':'vio','resultado '+resLbl(r.res),'Resultado oficial do RealAuction (FNC=UPDATE).');
+ if(r.resPrev&&r.resPrev.length) B('vio','leilão anterior '+resLbl(r.resPrev[0]),r.resPrev.map(resLbl).join(' · '));
+ return b.join(''); }
+function f01Html(r){ const L=[];
+ if(r.mb!=null) L.push('<b>Teto em 3 degraus</b>: '+nf(PR.ret)+'% <b class="c-gold">'+money(r.mb)+'</b> (padrão) · '+nf(PR.ret15)+'% <b>'+money(r.mb15)+'</b> · '+nf(PR.ret13)+'% <b>'+money(r.mb13)+'</b> (triagem). NET ≥ '+money(PR.netHouse)+' e estresse −'+nf(PR.stress)+'% valem em cada degrau.');
+ const c=caiu(r); if(c) L.push('<b class="c-green">⚡ Lance do banco caiu abaixo do teto ('+c.tier+')</b>: '+money(c.v)+' (antes '+money(c.from)+').'); else if(reler(r)) L.push('<b class="c-amber">🔁 reler no dia</b>: lance publicado do autor '+money(pubBank(r))+' acima do teto de triagem – não rebaixa; reler às 8h e ~1h antes do lote.');
+ bankBeh(r).forEach(t=>L.push('🏦 '+esc(t)));
+ const S=salaCty(r); if(S) L.push('🪑 '+esc(salaCtyTxt(S,r)));
+ const X=ctyCxl(r); if(X) L.push('Cancelamento em '+esc(r.co)+': '+nf(X.p*100)+'% dos leilões ('+X.cxl+' de '+X.n+', resultados oficiais).');
+ if(r.res) L.push('<b>Resultado deste leilão</b>: '+esc(resLbl(r.res)));
+ if(r.resPrev) L.push('Leilões anteriores do processo: '+r.resPrev.map(e=>esc(resLbl(e))).join(' · '));
+ if(r.fl.includes('bkchk')) L.push('<b class="c-amber">Conferir na véspera</b>: julgamento '+money(r.ref)+' é '+nf(100*r.ref/(r.val||1))+'% do valor – risco de falência/cancelamento.');
+ return L.length?'<div class="sec" id="d01"><h3>📌 Teto, banco e sala</h3><ul class="lcx">'+L.map(t=>'<li>'+t+'</li>').join('')+'</ul></div>':''; }
+// item 13: lote com 2 saídas lado a lado
+function exitsHtml(r){ if(!isLand(r)) return ''; const b=r.bx;
+ return '<div class="sec" id="dexits"><h3>🧭 Duas saídas do lote</h3><div class="tblwrap"><table class="itbl"><thead><tr><th>Saída</th><th class="n">Valor</th><th class="n">Lance máx. do terreno</th><th>Base</th></tr></thead><tbody>'+
+  '<tr><td>Revender o terreno</td><td class="n">'+money(r.val)+'</td><td class="n"><b>'+money(r.mb)+'</b></td><td class="mini">'+esc((r.vsrc||'').slice(0,140))+'</td></tr>'+
+  (b?'<tr><td>Construir ('+b.best.std+')</td><td class="n">'+money(b.best.price)+'</td><td class="n"><b>'+money(b.best.land)+'</b></td><td class="mini">casas novas (≥ '+b.nh.since+') vendidas a ≈1 mi: n='+b.nh.n+', P50 '+money(b.nh.p50)+(b.pend.length?' · premissa de obra pendente':'')+'</td></tr>'
+     :'<tr><td>Construir</td><td class="n">—</td><td class="n">—</td><td class="mini c-amber">sem ≥ 3 vendas de casas novas (construídas nos últimos 4 anos) a ≈1 mi na base – falta coleta; não estimado</td></tr>')+
+  '</tbody></table></div></div>'; }
 function badges(r){
  const b=[lcBadge(r), dosBadge(r)];   // PROPOSTA 21
  cfSeals(r).forEach(x=>b.push('<span class="bdg '+x[0]+'" title="'+esc(x[2]+(r.cf.at?' · processo lido em '+r.cf.at:''))+'">'+esc(x[1])+'</span>'));
@@ -1610,10 +1688,11 @@ function badges(r){
  if(r.ce) b.push('<span class="bdg red" title="'+esc('Ordem de multa de Code Enforcement do condado '+(r.ce.case||'')+(r.ce.daily?': US$ '+nf(r.ce.daily)+'/dia desde '+fdate(r.ce.since):'')+(r.ce.orders?' (ordens '+r.ce.orders+')':'')+'. Dívida de governo: sobrevive ao tax deed (FS 197.552). '+(r.t==='TD'?'Descontada integralmente do lance máximo.':'Em foreclosure: conferir no processo/título.')+(r.ce.src?' Fonte: '+r.ce.src:''))+'">⚠ Multa Code Enforcement ~'+money(r.ce.amt)+'</span>');
  if(isCC(r)) b.push('<span class="bdg red" title="Processo de vara do condado ('+esc(r.case)+'): é ação de associação/condomínio, não do banco. A 1ª hipoteca (e o que mais estiver na frente) SOBREVIVE e fica com o arrematante. Nunca FLIP/CONSIDER até titleOk (título conferido).">vara do condado — 1ª hipoteca sobrevive</span>');
  if(r.mp) b.push('<span class="bdg vio" title="'+esc(mpTxt(r))+'">mesmo processo de '+esc(r.mp.oth.map(o=>o.same?'outro item no mesmo endereço':o.addr).join(', '))+'</span>');
- if(r.yr&&r.yr<2000&&!isLand(r)) b.push('<span class="bdg amb" title="Construída em '+r.yr+' (antes de 2000): fica fora das casas sugeridas (PROPOSTA 2) – telhado, elétrica, hidráulica e janelas costumam pesar na obra. Só aviso: não muda nota nem veredito.">antes de 2000 ('+r.yr+')</span>');
+ if(r.yr&&r.yr<2000&&!isLand(r)) b.push('<span class="bdg amb" title="Construída em '+r.yr+' (antes de 2000): entra na conta desde 01/12 (Fernando) com obra pela idade, telhado novo '+money(PR.roofOld)+' e seguro +'+nf(PR.hinsOld,1)+' ponto %/ano – premissas a confirmar em ⚙ Premissas.">antes de 2000 ('+r.yr+')</span>');
+ b.push(seals01(r));
  if(r.vd==='FLIP') b.push('<span class="bdg blu">FLIP</span>');
  r.fl.forEach(f=>{ if(f==='flood') return; if(f==='mtg'&&r.fl.includes('surv')) return; const d=FL[f]; if(!d) return;
-  let lab=d.l; if(f==='surv'&&r.survAmt) lab+=' ~'+money(r.survAmt); if(f==='stale'&&r.scanAge) lab='lista com '+r.scanAge+' dias'; if(f==='bldA'&&r.bld) lab='🏗 Construtoras ativas: '+r.bld.n+' compras 12m'; if(f==='ipres'&&r.ip) lab='Leilão presencial — Fórum de '+(r.ip.city||(r.ip.co==='lake'?'Tavares':'Kissimmee'))+', 11h';
+  let lab=d.l; if(f==='surv'&&r.survAmt) lab+=' ~'+money(r.survAmt); if(f==='stale'&&r.scanAge) lab='lista com '+r.scanAge+' dias'; if(f==='bldA'&&r.bld) lab='🏗 Construtoras ativas: '+r.bld.n+' compras 12m'; if(f==='ipres'&&r.ip) lab=(r.ip.co==='lake'?LAKE_TXT:'Leilão presencial — Fórum de '+(r.ip.city||'Kissimmee')+', 11h');
   if(f==='ipres'&&r.ip){ b.push('<span class="bdg '+d.c+'" title="'+esc(r.ip.where+'. '+r.ip.pay+' Conferir o Final Judgment em '+r.ip.dname+'.')+'">'+lab+'</span>'); return; }
   if(f==='stale'&&r.ip&&r.ip.listDate){ b.push('<span class="bdg '+d.c+'" title="'+esc('Lista oficial do leilão presencial ('+(r.ip.dname||r.ip.co)+') baixada em '+fdate(r.ip.listDate)+(r.ip.listUpd?' (atualizada pelo clerk em '+r.ip.listUpd+')':'')+': o site do clerk recusa a conexão automática desde então. Data, cancelamento e julgamento podem ter mudado – conferir a lista no dia. Só exibição: não muda nota nem veredito.')+'">'+lab+'</span>'); return; }
   b.push('<span class="bdg '+d.c+'" title="'+esc(r.survWhy||d.d)+'">'+lab+'</span>'); });
@@ -1750,7 +1829,7 @@ function cfHtml(r){ if(r.t!=='FC') return ''; const c=r.cf, P=r.cfP;
   if(c.rejected) x+='<div class="c-red"><b>Descartada pelo Fernando</b> (processo aberto)</div>';
   x+='<span class="mini c-green">aberto em '+esc(c.opened)+(c.by?' por '+esc(c.by):'')+(c.at?' · lido '+esc(c.at):'')+(c.src?' · <a href="'+esc(c.src)+'" target="_blank" rel="noopener">fonte</a>':'')+'</span>'+L('Autor / advogado',esc((c.plaintiff||'—')+' / '+(c.attorney||'—')))+L('Réus',esc((c.defendants||[]).join('; ')))+
    (cfSeals(r).length?'<div>'+cfSeals(r).map(z=>'<span class="bdg '+z[0]+'" title="'+esc(z[2])+'">'+esc(z[1])+'</span>').join(' ')+'</div>':'')+L('Data do leilão no processo',c.saleDate?dmy(c.saleDate):c.saleDateQ?dmy(c.saleDateQ)+' (manuscrito – conferir)':'')+L('Documentos lidos',esc(c.docs||''))+
-   (c.fed?'<div class="c-red"><b>Réu federal (EUA/HUD/VA/SBA): resgate de '+(c.fedDays===120?'120 dias (HUD/FHA)':'1 ano')+'</b></div>':'')+(c.hoa?'<div class="c-amber">Associação (HOA) entre os réus</div>':'')+L('Outros credores',esc((c.creditors||[]).join('; ')))+
+   (c.fed?'<div class="c-red"><b>Réu federal: '+(c.fedDays===120?'120 dias de resgate (lien do IRS)':esc(FED_TXT))+'</b></div>':'')+(c.hoa?'<div class="c-amber">Associação (HOA) entre os réus</div>':'')+L('Outros credores',esc((c.creditors||[]).join('; ')))+
    L('Final Judgment',(c.fjDate?esc(c.fjDate)+' · ':'')+(c.fjAmount?money(+c.fjAmount)+' (oficial)':c.fjPartial?'parcial ≥ '+money(+c.fjPartial)+' (conferir total)':''))+L('Falência',Array.isArray(c.bankruptcy)?esc(c.bankruptcy.map(b=>typeof b==='object'?(b.case||'')+' '+(b.date||''):String(b)).join('; ')):c.bankruptcy===true?'<b class="c-red">sim</b>':c.bankruptcy===false?'não':'')+L('Remarcações',esc((c.resched||[]).join('; ')))+
    (c.cancelMotion?'<div class="c-amber">Pedido de cancelamento no processo</div>':'')+L('Hipoteca executada é a 1ª?',c.firstMtg===true?'sim':c.firstMtg===false?'<b class="c-red">não</b>':'?')+L('Notas',esc(c.notes||''));
  } else {
@@ -1821,7 +1900,7 @@ const DCOLS=[
  ['Dívida / julgamento',debtCell,'wrap'],
  ['Zillow',r=>r.zw&&r.zw.v?'<b>'+money(r.zw.v)+'</b><div class="mini">'+esc(r.zw.d||'')+'</div>':'<span class="c-mut">—</span>'],
  ['Vendas vizinhas',r=>{ const ut=nsTo(r); return (r.ns&&r.ns.n?'<b>'+money(r.ns.med)+'</b><div class="mini">'+r.ns.n+' venda'+(r.ns.n>1?'s':'')+(r.ns.n<3?' (poucas)':'')+'</div>':'<span class="c-mut">—</span>')+(ut?'<div class="mini c-amber" title="O rol de vendas do DOR (Flórida) vai só até este mês: vendas mais recentes não aparecem – conferir no Zillow/Redfin">vendas até '+ut+'</div>':''); }],
- ['Teto',r=>'<b>'+money(r.mb)+'</b><div class="mini">lance máx. '+nf(PR.ret)+'%</div>'+(r.t==='FC'&&isAucDay(r)?'<div>'+bankToday(r)+'</div>':'')],
+ ['Teto',r=>'<b>'+money(r.mb)+'</b><div class="mini">lance máx. '+nf(PR.ret)+'%</div><div class="mini">'+tiersMini(r)+'</div>'+(r.t==='FC'&&isAucDay(r)?'<div>'+bankToday(r)+'</div>':'')],
  ['Título',titleCell],
  ['Veredito',r=>vdHtml(r,true)+(valMis(r)?'<div><span class="bdg amb">⚠ valores não batem</span></div>':'')+(r.arvSrc==='fraca'?'<div><span class="bdg">estimativa fraca</span></div>':'')+(r.repHi?'<div><span class="bdg amb" title="'+esc(r.repw||'')+'">obra '+money(r.rep)+' – '+money(r.repHi)+'</span></div>':''),'wrap']];
 let dShown=0;
@@ -1839,7 +1918,7 @@ function card(r){
  return '<article class="card" data-id="'+r.id+'"><div class="ph">'+ph+'<div class="tl"><span class="cat '+r.katk+'">'+r.kat+'</span>'+vdHtml(r,true)+'<span class="bdg">'+TYPES[r.t]+'</span><span class="ty">'+r.ty+'</span></div><div class="tr"><span class="sc '+scCls(r.sc)+'">'+(r.sc==null?'—':r.sc)+'</span></div><div class="bl">🗓 '+whenLbl(r.date)+'</div></div>'+
   '<div class="bd"><div style="display:flex;justify-content:space-between;gap:8px"><div class="pa">'+esc(r.addr)+'</div><span>'+flagBtn(r)+' <button class="star'+(FAV.has(r.id)?' on':'')+'" data-star="'+r.id+'">'+(FAV.has(r.id)?'★':'☆')+'</button> <button class="btn sm" data-cand="'+r.id+'" title="Meus candidatos" style="padding:2px 6px;font-size:11px">'+(CAND[r.id]?'✓':'＋')+'</button></span></div><div class="pf">'+facts(r)+' · '+esc(r.co)+' · '+distLbl(r)+'</div>'+
   '<div class="pf"><b>'+whenLbl(r.date)+'</b> · <span class="tmr" title="'+CASH_TIP+'">Cash to Close</span> <b>'+money(r.cash)+'</b> <span class="mini">(lance '+money(r.xbid)+' · depósito '+money(r.xbid!=null?r.xbid*PR.dep/100:null)+')</span></div>'+
-  '<div class="kv4"><div><span title="Lucro no lance realista">NET</span><b class="'+(r.net>=0?'c-green':'c-red')+'">'+money(r.net)+'</b></div><div><span title="ROI no lance realista">ROI</span><b>'+pct(r.roi)+'</b></div><div><span>'+refLbl(r)+'</span><b>'+money(r.ref)+'</b></div><div><span title="Maior lance que ainda rende o retorno mínimo">Max Bid ('+pctp(PR.ret,0)+')</span><b>'+money(r.mb)+'</b></div><div><span title="'+esc(r.vsrc||'ARV')+'">ARV</span><b>'+money(r.val)+'</b></div><div><span title="Aluguel forte = yield bruto acima da premissa">Rent / Gross Yield</span><b>'+(r.rent?money(r.rent)+' · '+pct(r.yld):'—')+'</b></div></div>'+
+  '<div class="kv4"><div><span title="Lucro no lance realista">NET</span><b class="'+(r.net>=0?'c-green':'c-red')+'">'+money(r.net)+'</b></div><div><span title="ROI no lance realista">ROI</span><b>'+pct(r.roi)+'</b></div><div><span>'+refLbl(r)+'</span><b>'+money(r.ref)+'</b></div><div><span title="Teto em 3 degraus (Fernando 01/12): '+nf(PR.ret)+'% padrão, '+nf(PR.ret15)+'% e '+nf(PR.ret13)+'% (triagem). NET mínimo e estresse valem em cada degrau.">Max Bid ('+pctp(PR.ret,0)+')</span><b>'+money(r.mb)+'</b><span class="mini">'+tiersMini(r)+'</span></div><div><span title="'+esc(r.vsrc||'ARV')+'">ARV</span><b>'+money(r.val)+'</b></div><div><span title="Aluguel forte = yield bruto acima da premissa">Rent / Gross Yield</span><b>'+(r.rent?money(r.rent)+' · '+pct(r.yld):'—')+'</b></div></div>'+
   roiNote(r)+
   '<div>'+rtBadge(r.rt)+badges(r)+'</div><div>'+linksH(r)+'</div></div></article>';
 }
@@ -2381,7 +2460,7 @@ function openDrawer(id){
   '<div><span title="'+CASH_TIP+'">Cash to Close (Realistic Bid)</span><b>'+money(r.cash)+'</b><span class="mini">lance '+money(r.xbid)+' · depósito '+money(r.xbid!=null?r.xbid*PR.dep/100:null)+'</span></div>'+
   '<div><span>Orlando</span><b>'+distLbl(r)+'</b></div>'+
   '<div><span title="ROI no lance que a gente assume que ganha o leilão">ROI realista</span><b class="'+(r.roi>=PR.flip/100?'c-green':r.roi>=PR.ret/100?'c-amber':'c-red')+'">'+pct(r.roi)+'</b><span class="mini">'+money(r.net)+(r.roi0!=null&&Math.abs((r.xbid||0)-(r.ref||0))>1?' · inicial '+pct(r.roi0):'')+'</span></div></div>'+
-  galHtml(r)+val3Html(r)+plHtml(r)+cfHtml(r)+dosHtml(r)+
+  f01Html(r)+galHtml(r)+val3Html(r)+exitsHtml(r)+plHtml(r)+cfHtml(r)+dosHtml(r)+
   '<div class="dlinks"><a class="btn gold" id="dzil" href="'+esc(zillowUrl(r))+'" target="_blank" rel="noopener">🏠 Zillow</a><a class="btn gold" id="drea" href="'+esc(redfinUrl(r))+'" target="_blank" rel="noopener">🏠 Redfin</a><a class="btn" href="'+esc(gmapsUrl(r))+'" target="_blank" rel="noopener">📍 Google Maps</a><a class="btn" href="'+esc(svUrl(r))+'" target="_blank" rel="noopener">🚶 Street View</a>'+(L.pa?'<a class="btn" href="'+esc(L.pa)+'" target="_blank" rel="noopener">🏛 Property Appraiser</a>':'')+(L.auc||L.list?'<a class="btn" href="'+esc(L.auc||L.list)+'" target="_blank" rel="noopener">⚖ Clerk / Leilão</a>':'')+(L.po?'<a class="btn" href="'+esc(L.po)+'" target="_blank" rel="noopener">PropertyOnion</a>':'')+'<button class="btn gold" id="dshare" title="Link que abre o site direto neste imóvel (depois da senha), ignorando filtros">🔗 Copiar link do imóvel</button><button class="btn '+(CAND[r.id]?'':'gold')+'" id="dcand">'+(CAND[r.id]?'✓ Candidato':'＋ Candidato')+'</button></div>'+
   (r.tconf?'<div class="survbox" id="tconfbox"><b>⚠ Lote? pode ter construção — verificar</b> As fontes não concordam sobre o tipo:<ul class="lcx">'+r.tconf.map(t=>'<li>'+esc(t)+'</li>').join('')+'</ul><span class="mini">O painel mantém o tipo do DOR, mas não usa comps de lote como ARV. Confira fotos, Street View e o Property Appraiser.</span></div>':'')+
   ((r.fl.includes('surv')||r.survAmt)?('<div class="survbox" id="survbox"><b>⚠ Hipoteca pode sobreviver</b>'+(r.survAmt?' – est. <b>'+money(r.survAmt)+'</b>':'')+'. '+esc(r.survWhy||FL.surv.d)+' <span class="mini">ESTIMATIVA – confirmar com title search. Toggle no P&L para deduzir/omitir.</span></div>'):'')+
@@ -2648,7 +2727,7 @@ if(DL && DL.explicit){ S.cat=''; S.kat=''; }
 if(DL && DL.r){ if(DL.explicit) apply(true); openDrawer(DL.r.id); }
 else if(DL && DL.explicit) setTimeout(()=>toast('Imóvel “'+DL.asked+'” não encontrado (leilão já passou ou foi removido)'),300);
 termify(document.body);
-window.__dash={cfSeals, titleLock, dossier, dosQueue, dosPri, dosBadge, pre2000, zwHigh, bankRef, isAucDay, bankToday, apply, ITEMS, thumb, debtCell, valMis, pzQueue, nsTo, M, plHtml, cfHtml, badges, bankCell, fjCap, plLine, jInt, titleCell, renderDec, salaPrice, get CUR(){return CUR;}, setView, get PR(){return PR;}, PDEF, applyPrem, pnl, bidAt, base, openDrawer, closeDrawer, zillowUrl, realtorUrl, redfinUrl, redfinFind, gmapsUrl, S, readF, FL, get view(){return view;}, CAND, candAdd, candRem, candToggle, renderCand, getCAND:()=>CAND};
+window.__dash={cfSeals, titleLock, pubBank, reler, caiu, fedInfo, fedHud, seals01, f01Html, exitsHtml, tiersMini, dataAgeHtml, bankBeh, salaCty, FED_TXT, LAKE_TXT, dossier, dosQueue, dosPri, dosBadge, pre2000, zwHigh, bankRef, isAucDay, bankToday, apply, ITEMS, thumb, debtCell, valMis, pzQueue, nsTo, M, plHtml, cfHtml, badges, bankCell, fjCap, plLine, jInt, titleCell, renderDec, salaPrice, get CUR(){return CUR;}, setView, get PR(){return PR;}, PDEF, applyPrem, pnl, bidAt, base, openDrawer, closeDrawer, zillowUrl, realtorUrl, redfinUrl, redfinFind, gmapsUrl, S, readF, FL, get view(){return view;}, CAND, candAdd, candRem, candToggle, renderCand, getCAND:()=>CAND};
 })();
 </script>
 </body>
