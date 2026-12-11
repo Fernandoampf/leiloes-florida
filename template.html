@@ -588,7 +588,12 @@ const isLand = r=> r.ty==='Lote'||r.ty==='Terreno';
 // PROPOSTA 21 – fontes do dossiê (definidas cedo: o veredito usa o dossiê na 1ª avaliação)
 const DOS_SRC=['RealAuction','Processo no clerk','Registro de imóveis','Property Appraiser','Impostos','Code Enforcement','PACE','FEMA'];
 const OR_BLOCK={orange:'Comptroller de Orange proíbe ferramenta automática', lee:'registro de Lee bloqueia robô'};
-const CLERK_LINK={orange:'https://myeclerk.myorangeclerk.com/', lee:'https://www.leeclerk.org/', broward:'https://www.browardclerk.org/', stjohns:'https://www.stjohnsclerk.com/', polk:'https://www.polkcountyclerk.net/', hillsborough:'https://www.hillsclerk.com/'};
+const CLERK_LINK={orange:'https://myeclerk.myorangeclerk.com/Cases/search', lee:'https://matrix.leeclerk.org/', broward:'https://www.browardclerk.org/Web2/CaseSearchECA/Index/', stjohns:'https://apps.stjohnsclerk.com/Benchmark/Home.aspx/Search', polk:'https://www.polkcountyclerk.net/', hillsborough:'https://hover.hillsclerk.com/html/case/caseSearch.html', pinellas:'https://courtrecords.mypinellasclerk.gov/MyCr/Cases/Search'};
+// PROPOSTA 35 (03/12, aprovada pelo Fernando): clerks que barram robô/captcha – busca do processo + registro, com o nº do processo para colar. Só exibição.
+const P35_CO=['lee','pinellas','broward','hillsborough','orange','stjohns'];
+const P35_OR={orange:'https://selfservice.or.occompt.com/ssweb/', lee:'https://www.leeclerk.org/departments/official-records-services/', broward:'https://officialrecords.broward.org/AcclaimWeb', hillsborough:'https://publicaccess.hillsclerk.com/oripublicaccess/', pinellas:'https://officialrecords.mypinellasclerk.gov/', stjohns:'https://apps.stjohnsclerk.com/Landmark'};
+function p35(r){ return r.t==='FC'&&r.case&&P35_CO.includes(r.cs)&&!(r.cf&&r.cf.opened); }
+function p35Links(r){ const c=CLERK_LINK[r.cs], o=P35_OR[r.cs]; return (c?' · <a href="'+esc(c)+'" target="_blank" rel="noopener">busca do processo</a>':'')+(o?' · <a href="'+esc(o)+'" target="_blank" rel="noopener">registro</a>':'')+' · nº <b>'+esc(r.case)+'</b> <a href="#" onclick="event.preventDefault();event.stopPropagation();copy(\''+esc(String(r.case).replace(/'/g,''))+'\',\'Nº do processo copiado\');return false">copiar</a>'; }
 const OR_LINK={orange:'https://selfservice.or.occompt.com/ssweb/', lee:'https://www.leeclerk.org/'};
 
 const FL = {
@@ -1689,6 +1694,7 @@ function badges(r){
  if(isCC(r)) b.push('<span class="bdg red" title="Processo de vara do condado ('+esc(r.case)+'): é ação de associação/condomínio, não do banco. A 1ª hipoteca (e o que mais estiver na frente) SOBREVIVE e fica com o arrematante. Nunca FLIP/CONSIDER até titleOk (título conferido).">vara do condado — 1ª hipoteca sobrevive</span>');
  if(r.mp) b.push('<span class="bdg vio" title="'+esc(mpTxt(r))+'">mesmo processo de '+esc(r.mp.oth.map(o=>o.same?'outro item no mesmo endereço':o.addr).join(', '))+'</span>');
  if(r.yr&&r.yr<2000&&!isLand(r)) b.push('<span class="bdg amb" title="Construída em '+r.yr+' (antes de 2000): entra na conta desde 01/12 (Fernando) com obra pela idade, telhado novo '+money(PR.roofOld)+' e seguro +'+nf(PR.hinsOld,1)+' ponto %/ano – premissas a confirmar em ⚙ Premissas.">antes de 2000 ('+r.yr+')</span>');
+ if(p35(r)) b.push('<span class="bdg amb" title="'+esc('PROPOSTA 35: o clerk de '+r.co+' barra robô ou tem captcha – o processo '+r.case+' fica para abrir à mão (Fernando/Claude). Só exibição: não muda nota nem veredito.')+'" style="white-space:normal;flex-wrap:wrap;max-width:100%">processo: abrir com ele'+p35Links(r)+'</span>');
  b.push(seals01(r));
  if(r.vd==='FLIP') b.push('<span class="bdg blu">FLIP</span>');
  r.fl.forEach(f=>{ if(f==='flood') return; if(f==='mtg'&&r.fl.includes('surv')) return; const d=FL[f]; if(!d) return;
@@ -1833,7 +1839,7 @@ function cfHtml(r){ if(r.t!=='FC') return ''; const c=r.cf, P=r.cfP;
    L('Final Judgment',(c.fjDate?esc(c.fjDate)+' · ':'')+(c.fjAmount?money(+c.fjAmount)+' (oficial)':c.fjPartial?'parcial ≥ '+money(+c.fjPartial)+' (conferir total)':''))+L('Falência',Array.isArray(c.bankruptcy)?esc(c.bankruptcy.map(b=>typeof b==='object'?(b.case||'')+' '+(b.date||''):String(b)).join('; ')):c.bankruptcy===true?'<b class="c-red">sim</b>':c.bankruptcy===false?'não':'')+L('Remarcações',esc((c.resched||[]).join('; ')))+
    (c.cancelMotion?'<div class="c-amber">Pedido de cancelamento no processo</div>':'')+L('Hipoteca executada é a 1ª?',c.firstMtg===true?'sim':c.firstMtg===false?'<b class="c-red">não</b>':'?')+L('Notas',esc(c.notes||''));
  } else {
-  x+='<span class="mini c-amber">processo não aberto – '+esc(r.cfWhy||'clerk não sondado')+'</span><p class="mini">Até abrir: nunca FLIP/CONSIDER (veredito CONFERIR PROCESSO). Abrir no clerk e lançar em data/cases_open.json (no git, só campos sem nome: opened, firstMortgage, fed, hoa, fjAmount, fjDate, cancelMotion, bankruptcy, rejected, titleOk) ou em cases_manual.json (fora do git, com nomes): autor/advogado, réus (EUA/HUD/VA/SBA = resgate federal de 1 ano; HOA; outros credores), data e valor do Final Judgment (oficial, substitui estimativas), falências, remarcações, pedido de cancelamento e se a hipoteca é a 1ª.</p>';
+  x+='<span class="mini c-amber">processo não aberto – '+esc(r.cfWhy||'clerk não sondado')+'</span>'+(p35(r)?'<div class="mini">processo: abrir com ele'+p35Links(r)+'</div>':'')+'<p class="mini">Até abrir: nunca FLIP/CONSIDER (veredito CONFERIR PROCESSO). Abrir no clerk e lançar em data/cases_open.json (no git, só campos sem nome: opened, firstMortgage, fed, hoa, fjAmount, fjDate, cancelMotion, bankruptcy, rejected, titleOk) ou em cases_manual.json (fora do git, com nomes): autor/advogado, réus (EUA/HUD/VA/SBA = resgate federal de 1 ano; HOA; outros credores), data e valor do Final Judgment (oficial, substitui estimativas), falências, remarcações, pedido de cancelamento e se a hipoteca é a 1ª.</p>';
  }
  if(P&&P.d) x+='<p class="mini">Pistas da lista pública (parcial, "et al"): '+esc(P.d)+(P.fed?' · <b class="c-red">réu federal: '+esc(P.fed.join(', '))+'</b>':'')+(P.hoa?' · <span class="c-amber">associação entre os réus</span>':'')+(P.cred?' · outro credor citado':'')+'</p>';
  return x+'</div>'; }
