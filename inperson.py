@@ -8,7 +8,7 @@ fetch once a day (polite, single request per county) into AUC/statewide/inperson
 offline / network error -> newest cached copy.  merge() matches to items by case number, updates dates, drops
 canceled sales, adds the cases we do not have, and tags every Lake/Osceola foreclosure with the in-person sale info.
 """
-import json, time, datetime as dt, glob, html, os, re, subprocess, urllib.request
+import json, time, datetime as dt, glob, html, os, re, subprocess, urllib.request, urllib.parse, urllib.error
 
 DIR = os.path.join(os.environ.get('AUC', '/workspace/auc'), 'statewide', 'inperson')
 UA = 'Mozilla/5.0 (ChallengeCapital daily refresh; 1 request/day)'
@@ -18,6 +18,7 @@ SRC = {
     'sumter_td': ('https://www.sumterclerk.com/public-records/tax-deeds/tax-deed-sales/', 'html'),
     'lake': ('https://foreclosurecalendar.lakecountyclerkfl.gov/default.aspx', 'html'),
     'osceola': ('https://courts.osceolaclerk.com/reports/CivilMortgageForeclosuresWeb.pdf', 'pdf'),
+    'hernando': ('https://hernandoclerk.com/court-services/foreclosure-information/foreclosure-sale-lists/', 'html'),   # page with the links to the scanned PDF lists
 }
 # clerks on the TaxSmart(Web) product (sale-date search + jqGrid JSON): county -> base URL
 TAXSMART = {'levy': 'https://online.levyclerk.com/TaxSmartWeb/'}
@@ -70,6 +71,12 @@ INFO = {
                     docket='https://courts.osceolaclerk.com/BenchmarkWeb/Home.aspx/Search', dname='Osceola Benchmark',
                     list='https://courts.osceolaclerk.com/reports/CivilMortgageForeclosuresWeb.pdf'),
 }
+INFO['hernando'] = dict(city='Brooksville', where='Fórum de Hernando — Hernando County Courthouse, em frente à sala 245, 20 N. Main St., Brooksville', time='11:00 AM',
+                        pay='Leilão presencial às terças e quintas, 11h (exceto feriados legais; cadastro até 10h30). Depósito de 5% na hora, em dinheiro ou cheque administrativo (certified funds); saldo até o fim do próximo dia útil. A lista do clerk pode mudar: os leilões não seguem a ordem da lista (ouvir o número do processo).',
+                        docket='https://hernandoclerk.com/court-services/foreclosure-information/foreclosure-sale-lists/', dname='Hernando Clerk — Foreclosure Sale Lists (PDF)',
+                        list='https://hernandoclerk.com/court-services/foreclosure-information/foreclosure-sale-lists/')
+HERNANDO_HORIZON = '2026-12-31'        # same HORIZON as the RealAuction lists (daily_refresh.py): Hernando items up to 31/12/2026 only
+OCR_PY = '/workspace/ocr-venv/bin/python'   # venv with rapidocr-onnxruntime (the clerk PDFs are scans)
 HOA_RE = re.compile(r'\b(H\.?O\.?A|HOMEOWNER\S*|HOMOWNERS?|ASSOCIAT\w*|OWNERS|CONDOMINIUM|CONDO|ASSOCIATION|ASSN|ASSOC|COMMUNITY|PROPERTY OWNERS|MASTER|CLUB|VILLAS?|ESTATES|TOWNHOMES)\b')
 BANK_RE = re.compile(r'\b(BANK|MORTGAGE|LOANS?|LOANDEPOT\S*|ANNUITY|FINANCE OF AMERICA|LENDING|FUNDING|FINANCIAL|TRUST(EE)?|SERVICING|CREDIT UNION|FEDERAL|FANNIE|FREDDIE|HUD|SECRETARY|NATIONAL ASSOCIATION|N\.A\.|CAPITAL|SAVINGS|INVESTMENT|ACQUISITION|REVERSE|NEWREZ|LAKEVIEW|ROCKET|NATIONSTAR|FREEDOM|PENNYMAC|CARRINGTON|SPECIALIZED|SELENE|SHELLPOINT|MIDFIRST|WELLS FARGO|CITIMORTGAGE|U\.?S\.? BANK|DEUTSCHE|JPMORGAN|CHASE)\b')
 
@@ -474,6 +481,188 @@ def td_items(offline=False, today=None):
 
 LIST_DATE = {}
 
+
+# ---------------------------------------------------------------------------------------------------------------
+# Hernando: foreclosure sales are IN PERSON (Brooksville). The clerk publishes one SCANNED PDF per sale day (no text layer):
+# page https://hernandoclerk.com/court-services/foreclosure-information/foreclosure-sale-lists/ -> .../2026/12-December/December 15 2026 Sales List.pdf
+# robots.txt asks for a 10 s crawl delay: 1 page + 1 PDF per upcoming sale day, once a day, 10 s apart; a 403/429/503 stops everything (cache).
+# PDFs are OCR'd locally (ocr_boxes.py in the rapidocr venv); boxes are cached in inperson/hernando_<sale>_<fetch>.ocr.json.
+HERNANDO_CITIES = ['HERNANDO BEACH', 'WEEKI WACHEE', 'SPRING HILL', 'BROOKSVILLE', 'RIDGE MANOR', 'NOBLETON', 'ISTACHATTA', 'MASARYKTOWN', 'ANDERSON', 'CENTRAL']
+HERNANDO_CRAWL = 10
+_HERN_VALID = {}      # sale date -> True when OCR rows == "Total Cases: N" printed on the list
+
+
+def _hern_links(page_html):
+    out = {}
+    for m in re.finditer(r'href=["\']([^"\']+/Foreclosure(?:%20| )Sale(?:%20| )Lists/(20\d\d)/[^"\']+\.pdf)["\']', page_html, re.I):
+        url, yr = html.unescape(m.group(1)), m.group(2)
+        name = urllib.parse.unquote(url.rsplit('/', 1)[1])
+        mm = re.match(r'([A-Za-z]+)\s+(\d{1,2})\s+(20\d\d)\s+Sales List', name)
+        if not mm: continue
+        try: d = dt.datetime.strptime(f'{mm.group(1)} {int(mm.group(2))} {mm.group(3)}', '%B %d %Y').date()
+        except ValueError: continue
+        out[d.isoformat()] = url
+    return out
+
+
+def _hern_ocr(pdf, tmp):
+    """-> {'w': page width px, 'pages': [[ [x, y, w, h, text], ... ], ...]} or None when OCR is not available."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    if not os.path.exists(OCR_PY): print('inperson: hernando OCR venv missing (' + OCR_PY + ')'); return None
+    pref = os.path.join(tmp, 'pg')
+    subprocess.run(['pdftoppm', '-r', '200', '-png', pdf, pref], check=True)
+    pages = []
+    for f in sorted(glob.glob(pref + '-*.png')):
+        r = subprocess.run([OCR_PY, os.path.join(here, 'ocr_boxes.py'), f], capture_output=True, text=True, timeout=300)
+        if r.returncode: print('inperson: hernando OCR failed:', r.stderr[-200:]); return None
+        pages.append(json.loads(r.stdout.strip().splitlines()[-1]))
+        os.remove(f)
+    return dict(w=1700, pages=pages)
+
+
+def fetch_hernando(offline=False, today=None):
+    """Returns [(sale_iso, ocr_json_path, pdf_url)] for the lists of today..HERNANDO_HORIZON (newest cached copy per sale day)."""
+    import tempfile
+    today = today or dt.date.today().isoformat()
+    os.makedirs(DIR, exist_ok=True)
+    pagef = os.path.join(DIR, f'hernando_page_{today}.html')
+    live = None
+    def get(url):
+        req = urllib.request.Request(url, headers={'User-Agent': UA})
+        return urllib.request.urlopen(req, timeout=60).read()
+    try:
+        if not offline:
+            if not os.path.exists(pagef):
+                b = get(SRC['hernando'][0])
+                if len(b) > 5000: open(pagef, 'wb').write(b)
+            if os.path.exists(pagef):
+                links = _hern_links(open(pagef, encoding='utf-8', errors='ignore').read())
+                live = {d: u for d, u in links.items() if today <= d <= HERNANDO_HORIZON}
+                for d, u in sorted(live.items()):
+                    base = os.path.join(DIR, f'hernando_{d}_{today}')
+                    if os.path.exists(base + '.ocr.json'): continue
+                    time.sleep(HERNANDO_CRAWL)
+                    b = get(u)
+                    if len(b) < 2000 or not b.startswith(b'%PDF'): continue
+                    open(base + '.pdf', 'wb').write(b)
+                    with tempfile.TemporaryDirectory() as tmp:
+                        o = _hern_ocr(base + '.pdf', tmp)
+                    if o: o['url'] = u; json.dump(o, open(base + '.ocr.json', 'w'))
+    except urllib.error.HTTPError as e:
+        print(f'inperson: hernando HTTP {e.code} — parando (sem tentar de novo, sem contornar); usando cache')
+    except Exception as e:
+        print(f'inperson: hernando fetch failed ({type(e).__name__}); using cache')
+    best = {}
+    for f in sorted(glob.glob(os.path.join(DIR, 'hernando_*_*.ocr.json'))):
+        m = re.search(r'hernando_(\d{4}-\d{2}-\d{2})_(\d{4}-\d{2}-\d{2})\.ocr\.json$', f)
+        if not m or not (today <= m.group(1) <= HERNANDO_HORIZON): continue
+        if live is not None and m.group(1) not in live: continue      # list removed from the clerk's page: sale no longer listed
+        best[m.group(1)] = (f, m.group(2))
+    return [(d, f, fd) for d, (f, fd) in sorted(best.items())]
+
+
+def parse_hernando(o, sale):
+    """OCR boxes of one list -> (rows, meta). Layout: case | amt of final judgment | legal + street address, then 'PLAINTIFF -vs- DEFENDANT'."""
+    W = float(o.get('w') or 1700); rows = []; total = None; printed = None; status = None
+    for pg in o['pages']:
+        B = sorted(pg, key=lambda b: (b[1], b[0]))
+        for b in B:
+            t = b[4]
+            m = re.search(r'Total\s*Cases:?\s*([\dOo]+)', t, re.I)
+            if m: total = (total or 0) + int(m.group(1).upper().replace('O', '0'))      # OCR reads a zero as the letter O
+            m = re.search(r'(\d{1,2}/\d{1,2}/20\d\d)\s*\d{1,2}:\d\d:\d\d', t)
+            if m and (printed is None or dt.datetime.strptime(m.group(1), '%m/%d/%Y') < dt.datetime.strptime(printed, '%m/%d/%Y')): printed = m.group(1)
+            if status is None and re.fullmatch(r'(Pending|Canceled|Cancelled|Completed|Postponed)', t.strip(), re.I): status = t.strip()
+        cases = [b for b in B if b[0] < 0.14 * W and re.fullmatch(r'\d{2}\s?\d{6}\s?(CA|CC|DR|CP)', b[4].strip().upper())]
+        endy = min([b[1] for b in B if re.search(r'Total\s*Cases', b[4], re.I)] or [10 ** 9])
+        for i, cb in enumerate(cases):
+            y0 = cb[1] - 25; y1 = (cases[i + 1][1] - 25) if i + 1 < len(cases) else endy
+            blk = [b for b in B if y0 <= b[1] < y1]
+            c = re.sub(r'\s', '', cb[4]).upper(); yy, seq, typ = c[:2], c[2:8], c[8:]
+            jt = [b for b in blk if 0.14 * W <= b[0] < 0.5 * W and re.search(r'\$', b[4])]
+            fj = None
+            if jt:
+                mm = re.search(r'\$\s*([\d,]+\.\d\d)', jt[0][4].replace(' ', ''))
+                if mm: fj = float(mm.group(1).replace(',', ''))
+            vs = [b for b in blk if b[0] < 0.5 * W and b[1] > cb[1] + 30 and re.search(r'\bvs\b', b[4], re.I)]
+            pl = df = ''
+            if vs:
+                parts = re.split(r'\s*-?\s*\bvs\.?\s*-?\s*', vs[0][4], maxsplit=1, flags=re.I)
+                pl = parts[0].strip(' -'); df = parts[1].strip(' -') if len(parts) > 1 else ''
+            alines = [b[4].strip() for b in sorted([b for b in blk if b[0] >= 0.45 * W], key=lambda b: (b[1], b[0]))]
+            addr = legal = ''
+            for k in range(len(alines) - 1, -1, -1):
+                if re.match(r'\d{1,6}\s*[A-Za-z]', alines[k]) and re.search(r'\b(FL|FLORIDA)\b\.?,?\s*\d{5}', ' '.join(alines[k:]).upper()):
+                    legal = ' '.join(alines[:k]); addr = ' '.join(alines[k:]); break
+            street = city = zipc = ''
+            if addr:
+                a = re.sub(r'^(\d+)([A-Z])', r'\1 \2', re.sub(r'\s+', ' ', addr.upper().replace('.,', ',')).strip())   # OCR glues '1215VENTIA'
+                mz = re.search(r'^(.*?)[ ,]+(?:FL|FLORIDA)\.?,?\s*(\d{5})\b', a)
+                if mz:
+                    pre, zipc = mz.group(1).strip(' ,'), mz.group(2)
+                    for cn in HERNANDO_CITIES:
+                        if re.search(r'[ ,]' + cn + r'$', pre): city = cn; pre = pre[:-len(cn)].strip(' ,'); break
+                    else:
+                        if ',' in pre: pre, _, city = pre.rpartition(','); pre = pre.strip(); city = city.strip()
+                    street = pre.rstrip('.,')
+            txt = ' '.join(b[4] for b in blk)
+            cx = re.search(r'CANCEL\w*|POSTPON\w*|RESCHEDUL\w*|\bRESET\b|BANKRUPT\w*', txt, re.I)
+            rows.append(dict(county='hernando', case=f'20{yy} {typ} {seq}', date=sale, time='11:00 AM', plaintiff=pl, defendant=df,
+                             canceled=bool(cx) or bool(status and re.match(r'cancel|postpon', status, re.I)), cxwhy=cx.group(0) if cx else (status if status and not re.match(r'pending', status, re.I) else None),
+                             room='em frente à sala 245', fj=fj, street=street, city=city, zip=zipc, legal=legal, detail=o.get('url'), addr_raw=addr))
+    meta = dict(total=total, parsed=len(rows), ok=(total == len(rows)), printed=printed, status=status)
+    return rows, meta
+
+
+_SUF = {'DRIVE': 'DR', 'AVENUE': 'AVE', 'PLACE': 'PL', 'CIRCLE': 'CIR', 'STREET': 'ST', 'ROAD': 'RD', 'LANE': 'LN', 'COURT': 'CT', 'BOULEVARD': 'BLVD',
+        'TERRACE': 'TER', 'TRAIL': 'TRL', 'PARKWAY': 'PKWY', 'HIGHWAY': 'HWY', 'LOOP': 'LOOP', 'WAY': 'WAY', 'PATH': 'PATH', 'COVE': 'CV', 'CIRCUIT': 'CIR'}
+
+
+def hernando_parcel(street):
+    """DOR-roll parcel for a Hernando street address; the roll prints DR/AVE/PL while the clerk list prints DRIVE/AVENUE/PLACE."""
+    st = re.sub(r'\s+', ' ', street.upper()).strip()
+    cands = [st]
+    w = st.split(' ')
+    if len(w) > 2 and w[-1] in _SUF: cands.append(' '.join(w[:-1] + [_SUF[w[-1]]]))
+    for c in cands:
+        p = parcel_by_addr('hernando', c)
+        if p: return p
+    return None
+
+
+def hernando_parcel_fuzzy(street, zipc, legal):
+    """Fallback for a misspelt street on the clerk list (e.g. 'VENTIA' for 'VENETIA'): same house number + ZIP, street name >= 85% similar
+    AND the subdivision of the list's legal description is inside the roll's legal text; accepted only when exactly one parcel passes."""
+    import nal, zipfile, csv, io, difflib
+    m = re.match(r'(\d+)\s+(.*)$', street.upper().strip())
+    sub = re.sub(r'\b(LOT|BLOCK|BLK)\s*\d+[A-Z]?[,.]?', ' ', (legal or '').upper())
+    sub = re.sub(r'\s+', ' ', sub).strip(' ,.')
+    zp = nal.zips().get('hernando')
+    if not (m and zp and zipc and len(sub) >= 8): return None, None
+    hits = []
+    z = zipfile.ZipFile(zp); n = [x for x in z.namelist() if x.lower().endswith('.csv')][0]
+    nm = lambda t: re.sub(r'\s+(DR|AVE|PL|CIR|ST|RD|LN|CT|BLVD|TER|TRL|PKWY|HWY|CV|DRIVE|AVENUE|PLACE|CIRCLE|STREET|ROAD|LANE|COURT)$', '', t)
+    for row in csv.DictReader(io.TextIOWrapper(z.open(n), encoding='latin-1', newline='')):
+        a = (row.get('PHY_ADDR1') or '').upper().strip()
+        if not a.startswith(m.group(1) + ' ') or (row.get('PHY_ZIPCD') or '')[:5] != zipc: continue
+        if difflib.SequenceMatcher(None, nm(a[len(m.group(1)) + 1:]), nm(m.group(2))).ratio() >= 0.85 and sub in re.sub(r'\s+', ' ', (row.get('S_LEGAL') or '').upper()):
+            hits.append((row.get('PARCEL_ID'), a))
+    return hits[0] if len(hits) == 1 else (None, None)
+
+
+def load_hernando(offline=False, today=None):
+    today = today or dt.date.today().isoformat()
+    rows, metas, fds = [], {}, []
+    for sale, f, fd in fetch_hernando(offline, today):
+        r, m = parse_hernando(json.load(open(f)), sale)
+        # a row without a case / judgment / address means a bad OCR read: keep it only if the count still matches the list total
+        rows += r; metas[sale] = m; fds.append(fd); _HERN_VALID[sale] = m['ok']
+        if not m['ok']: print(f'inperson: hernando {sale}: OCR leu {m["parsed"]} processos, a lista diz {m["total"]} — NAO removo imoveis dessa data')
+    printed = min((m['printed'] for m in metas.values() if m['printed']), key=lambda s: dt.datetime.strptime(s, '%m/%d/%Y'), default=None)
+    LIST_DATE['hernando'] = dict(file=max(fds) if fds else None, upd=printed)
+    return rows, metas
+
+
 def load(offline=False, today=None):
     ref = dt.date.fromisoformat(today) if today else dt.date.today()
     res = {}
@@ -487,6 +676,9 @@ def load(offline=False, today=None):
         res[co] = dict(rows=rows, file=os.path.basename(p), updated=upd)
         m_ = re.search(r'_(\d{4}-\d{2}-\d{2})\.', os.path.basename(p))
         LIST_DATE[co] = dict(file=m_.group(1) if m_ else None, upd=upd)   # PROPOSTA 3: idade da lista oficial (selo "lista com N dias")
+    hrows, hmeta = load_hernando(offline, ref.isoformat())
+    for r in hrows: r['ptype'] = ptype(r['plaintiff'])
+    res['hernando'] = dict(rows=hrows, file=(f"{len(hmeta)} listas ({', '.join(sorted(hmeta))})" if hmeta else None), updated=LIST_DATE['hernando'].get('upd'), meta=hmeta)
     return res
 
 
@@ -530,15 +722,33 @@ def merge(items, offline=False, today=None):
                     x = it['raw']
                     ds = f"{r['date'][5:7]}/{r['date'][8:]}/{r['date'][:4]}"
                     if x.get('date') != ds: moved += 1; x['date'] = ds
+                    if co == 'hernando' and not x.get('fj') and r.get('fj'): x['fj'] = r['fj']   # official judgment of the clerk list fills a missing one (never replaces)
                     tag(x, r, co)
                 if r['canceled']: canceled += 1
                 continue
             if r['canceled']: canceled += 1; continue
             ds = f"{r['date'][5:7]}/{r['date'][8:]}/{r['date'][:4]}"
-            x = dict(county=co.capitalize(), host=None, date=ds, aid='ip' + co[:3] + re.sub(r'[^0-9A-Z]', '', r['case'].upper()),
+            x = dict(county=(co if co == 'hernando' else co.capitalize()), host=None, date=ds, aid='ip' + co[:3] + re.sub(r'[^0-9A-Z]', '', r['case'].upper()),
                      case=r['case'], parcel=None, plink=None, street=None, addr='', av=None,
                      url=INFO[co]['list'], detail=r.get('detail') or INFO[co]['list'], owner=None, fj=None, pmax=None,
                      plaintiff=r['plaintiff'])
+            if r.get('addr_raw') or r.get('street'):      # Hernando: the clerk list prints the street address and the Final Judgment (official)
+                x['fj'] = r.get('fj')
+                if r.get('street') and r.get('zip'):
+                    x['street'] = r['street']; x['addr'] = f"{r['street']}, {r['city']}, FL- {r['zip']}" if r.get('city') else f"{r['street']}, FL- {r['zip']}"
+                    x['addr_src'] = 'Lista oficial do clerk de Hernando (PDF digitalizado, lido por OCR: conferir o endereço)'
+                else: x['addr_src'] = 'Lista oficial do clerk de Hernando (OCR sem endereço legível)'
+                if r.get('legal'): x['legal'] = r['legal']
+                if co == 'hernando' and r.get('street'):       # parcel from the county's own DOR roll (only when the street matches ONE parcel); never an estimate
+                    pp = hernando_parcel(r['street'])
+                    if pp:
+                        x['parcel'] = re.sub(r'[^0-9A-Z]', '', pp.upper())
+                        x['addr_src'] += ' · parcela achada pelo endereço no roll do DOR (único): ' + pp
+                    else:
+                        pp, pa = hernando_parcel_fuzzy(r['street'], r.get('zip'), r.get('legal'))
+                        if pp:
+                            x['parcel'] = re.sub(r'[^0-9A-Z]', '', pp.upper())
+                            x['addr_src'] += ' · a lista do clerk grafa "' + r['street'] + '", mas o roll do DOR tem "' + pa + '" (mesmo número, ZIP e subdivisão do legal; parcela única ' + pp + '): conferir'
             tag(x, r, co)
             items.append(dict(src='FC', raw=x, known=None, avoid=None, po_only=True, inperson_only=True))
             added += 1; seen.add(k)
@@ -547,6 +757,7 @@ def merge(items, offline=False, today=None):
         for k, its in idx.items():
             if k in seen or re.sub(r'(CA|CC|\?)', '?', k) in {re.sub(r'(CA|CC)', '?', s) for s in seen}: continue
             for it in its:
+                if co == 'hernando' and not _HERN_VALID.get(_iso(it['raw'].get('date') or '')): continue   # only dates whose OCR count matched the list total
                 if (it['raw'].get('date') and _iso(it['raw']['date']) >= today and _iso(it['raw']['date']) <= max((r['date'] for r in rows), default=today)):
                     drop.add(id(it)); gone += 1
         items[:] = [it for it in items if id(it) not in drop]
