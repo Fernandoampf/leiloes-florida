@@ -501,7 +501,7 @@ select option{background:#2a303b;color:#eef1f5}
   </div>
  </section>
  <div class="goldbar"></div>
- <div id="v-dec"><div class="panel mini" style="margin-bottom:6px">Visão <b>Decisão</b>: casa · data/hora · banco vai até · dívida / julgamento · Zillow · vendas vizinhas · teto · título · veredito. Clique na linha ou em <b>ver detalhes</b> para a ficha completa. <button class="btn sm" id="bfull" type="button">Visão completa (Lista)</button></div><div id="pzq"></div><div class="tblwrap"><table class="tbl dtbl" id="dtbl"></table></div><div class="more"><button class="btn" id="dmore">Mostrar mais</button></div></div>
+ <div id="v-dec"><div class="panel mini" style="margin-bottom:6px">Visão <b>Decisão</b>: casa · data/hora · banco vai até · dívida / julgamento · Zillow · vendas vizinhas · teto · reforma est. · título · veredito. Clique na linha ou em <b>ver detalhes</b> para a ficha completa. <button class="btn sm" id="bfull" type="button">Visão completa (Lista)</button></div><div id="pzq"></div><div class="tblwrap"><table class="tbl dtbl" id="dtbl"></table></div><div class="more"><button class="btn" id="dmore">Mostrar mais</button></div></div>
  <div id="v-table"><div class="tblwrap"><table class="tbl" id="tbl"></table></div><div class="more"><button class="btn" id="tmore">Mostrar mais</button></div></div>
  <div id="v-cards" style="display:none"><div class="grid" id="grid"></div><div class="more"><button class="btn" id="cmore">Mostrar mais</button></div></div>
  <div id="v-map" style="display:none"><div id="map"><div class="mapmsg">Carregando mapa… (requer internet)</div></div><p class="mini" id="mapnote"></p></div>
@@ -598,7 +598,7 @@ const OR_LINK={orange:'https://selfservice.or.occompt.com/ssweb/', lee:'https://
 
 const FL = {
  avoid:{l:'EVITAR',c:'red',d:'Revisão anterior identificou problema grave (ex.: execução de hipoteca júnior/HOA – hipoteca sênior sobrevive). Desconta a dívida estimada e tira 15 pontos da nota (não é mais PASSAR automático).'},
- mtg:{l:'Surviving Lien?',c:'red',d:'Foreclosure em que o autor parece ser credor júnior/HOA e há 1ª hipoteca maior e recente (≥2012, >1,3× o julgamento) de outro credor – o comprador herdaria a dívida. Reserva p/ dívidas = saldo estimado da 1ª hipoteca (amortizada 30 anos desde o registro); −10 na nota, sem PASSAR automático. Indício: confirmar no processo.'},
+ mtg:{l:'Surviving Lien?',c:'red',d:'Foreclosure em que o autor parece ser credor júnior/HOA e há 1ª hipoteca maior e recente (≥2012, >1,3× o julgamento) de outro credor – o comprador herdaria a dívida. Reserva p/ dívidas = saldo estimado da 1ª hipoteca (amortizada 30 anos desde o registro); a nota só perde pontos se a dívida for grande em relação ao valor (proporcional; o desconto já está no lance máx.), sem PASSAR automático. Indício: confirmar no processo.'},
  jr:{l:'JR-LIEN?',c:'red',d:'Julgamento menor que metade do valor: normalmente execução de HOA/condomínio ou de hipoteca júnior, em que a 1ª hipoteca SOBREVIVE ao leilão. O NET mostrado pode ser ilusório até confirmar o autor e as dívidas no processo (Clerk).'},
  occ:{l:'Owner-Occupied',c:'amb',d:'Dono mora no imóvel (owner-occupied/homestead ou correspondência no próprio imóvel): despejo provável (custo e meses extras nas premissas).'},
  ten:{l:'Inquilino?',c:'amb',d:'Dono com correspondência em outro endereço e imóvel não marcado como vago: inquilino provável (despejo/cash-for-keys).'},
@@ -623,8 +623,8 @@ const FL = {
  ipres:{l:'Leilão presencial',c:'cool',d:'Foreclosure vendida NO FÓRUM (não no RealAuction): Lake = Tavares, Osceola = Kissimmee, Hernando = Brooksville (terça e quinta, 11h, cadastro até 10h30; saldo até o fim do próximo dia útil), 11h. Depósito de 5% na hora; saldo até 16h (Lake/Osceola). Datas e cancelamentos vêm da lista oficial do clerk (atualizada todo dia).'},
  mlot:{l:'Processo com vários lotes',c:'red',d:'Um só processo de foreclosure cobre vários lotes/parcelas: o julgamento vale para o processo inteiro, não para cada lote. Nunca FLIP/CONSIDER por lote — ver o edital e somar os lotes.'},
  nobid:{l:'Sem Opening Bid',c:'amb',d:'Listagem só no export PropertyOnion, sem julgamento/opening bid do RealAuction. NET/ROI usam o preço esperado do condado (como tax deed) quando houver histórico; senão ficam sem dados até o scrape do clerk.'},
- surv:{l:'Surviving Lien',c:'red',d:'Indício de lien que sobrevive ao leilão (HOA/condomínio, hipoteca júnior, ou lien municipal em tax deed). Valor estimado do PropertyOnion quando disponível – confirmar com title search. Reserva no P&L (toggle); veredito/nota penalizados; fora de Negócios limpos.'},
- rebid:{l:'Já foi a leilão',c:'amb',d:'Este imóvel já foi a leilão e voltou (cancelou, não vendeu ou o lance não segurou). Sobe o risco e tira alguns pontos da nota.'},
+ surv:{l:'Surviving Lien',c:'red',d:'Indício de lien que sobrevive ao leilão (HOA/condomínio, hipoteca júnior, ou lien municipal em tax deed). Valor estimado do PropertyOnion quando disponível – confirmar com title search. Reserva no P&L (toggle); veredito travado em CONFERIR TÍTULO; nota só pela proporção da dívida; fora de Negócios limpos.'},
+ rebid:{l:'Já foi a leilão',c:'amb',d:'Este imóvel já foi a leilão e voltou (cancelou, não vendeu ou o lance não segurou). Sobe o risco e tira 3 pontos da nota por vez (máx. 9).'},
  supH:{l:'Oferta alta (Supply)',c:'red',d:'Subdivisão E entorno do lote (≈0,5 mi) com muitos lotes vagos, poucas vendas (muitos meses de estoque) e menos de 5 compras de construtora: revenda lenta e abaixo da mediana das vendas fechadas. Valor = mediana dos comps × desconto de oferta e posse de 9–12 meses.'},
  paper:{l:'Loteamento de papel',c:'red',d:'Subdivisão com absorção < 3% dos lotes vagos por ano e mediana de lote < US$ 15 mil, sem 5 compras de construtora na própria subdivisão: muitos lotes, venda lenta. Oculto na Visão essencial.'},
  bxok:{l:'Construir rende mais',c:'grn',d:'Para a construtora: o lance máximo do terreno para construir (casa nova padrão médio/luxo pelo bairro, menos obra, licenças, venda, capital e margem) passa o lance máximo de revenda. Premissas de obra pendentes do Fernando.'},
@@ -634,7 +634,7 @@ const FL = {
  cityL:{l:'Cidade credora',c:'amb',d:'Prefeitura (CITY/TOWN/VILLAGE OF) aparece entre os credores notificados do tax deed: pode haver multa de code enforcement ou conta de água/lixo/demolição. Lien municipal pode sobreviver ao tax deed — ligar no code enforcement/utility da cidade antes do depósito.'},
  bldA:{l:'Construtoras ativas',c:'grn',d:'Construtoras compraram ≥ 5 lotes vagos NESTA SUBDIVISÃO nos últimos 12 meses (cadastro DOR: dono atual de lotes vendidos). Revenda mais rápida: posse menor e desconto de oferta suavizado.'},
  tconf:{l:'Lote? pode ter construção — verificar',c:'amb',d:'Conflito de tipo: o cadastro do DOR diz terreno vago, mas outra fonte (FDOH construído, ano/área de construção ou dono construtora) indica construção. Comps de lote não viram o ARV. Confira fotos, Street View e o PA antes do lance.'},
- vsusp:{l:'Valor suspeito',c:'amb',d:'ARV/POV e comps, ou ARV e valor do condado, divergem mais de 2×. A conta usa o menor número e a nota é cortada. Nunca fica como risco baixo.'}
+ vsusp:{l:'Valor suspeito',c:'amb',d:'ARV/POV e comps, ou ARV e valor do condado, divergem mais de 2×. A conta usa o menor número; a nota perde 15 pontos e tem teto 60. Nunca fica como risco baixo.'}
 };
 // ---------------------------------------------------------------- central glossary: English trade term -> [Portuguese, one-line explanation]
 // Every label that shows one of these terms gets a tooltip (hover, keyboard focus, tap on mobile) via termify().
@@ -1035,7 +1035,7 @@ function realisticBid(r,o){
 //  DISPUTADO – room exists but the expected price is above the max bid, or a FORECLOSURE judgment above the max bid
 //              (the bank may accept less than the judgment).
 //  FLIP / CONSIDERAR – expected price at or below the max bid; ROI at the expected price ≥ 25% / ≥ 17%.
-const SPL={roi:'ROI',net:'NET',rehab:'reforma',ano:'idade',conf:'confiança do valor',folga:'folga até o máx.',mercado:'revenda do ZIP',dist:'distância',risco:'risco alto',comps:'acordo com comps',tam:'tamanho',risk:'risco',liq:'liquidez do bairro',falta:'dados pendentes',conc:'concorrência (sala acima do máx.)',condado:'condado com pouco arremate',marg:'margem'};
+const SPL={roi:'ROI',net:'NET',rehab:'reforma',ano:'idade',conf:'confiança do valor',folga:'folga até o máx.',mercado:'revenda do ZIP',dist:'distância de Orlando',risco:'risco alto',comps:'acordo com comps',tam:'tamanho',risk:'risco',liq:'liquidez do bairro',falta:'dados pendentes',conc:'concorrência (sala acima do máx.)',condado:'condado com pouco arremate (½)',marg:'margem',enchente:'zona de inundação',umida:'área úmida',evitar:'EVITAR (sem conserto)',suspeito:'valor suspeito',divida:'dívida que passa ao comprador (proporcional ao valor)',incerta:'dívida possível sem valor',hist:'já foi a leilão',disp:'lance do banco acima do teto (empurrão)',casa:'casa',limpo:'negócio limpo'};
 function scTip(r){ if(r.sc==null) return r.scKind||''; const sp=r.sp||{}; const parts=Object.keys(sp).filter(k=>Math.abs(sp[k])>=0.05).map(k=>(SPL[k]||k)+' '+(sp[k]>=0?'+':'')+nf(sp[k],1));
  let sum=Object.values(sp).reduce((a,b)=>a+(+b||0),0);
  return (r.scKind||'')+' — '+parts.join(' · ')+' = '+nf(sum,0)+(r.scAdj?' · ajustes: '+r.scAdj:'')+' → nota '+r.sc+(r.scCap?' · '+r.scCap:'')+(r.cmp&&r.cmp.to>r.cmp.from?' · preço esperado subiu de '+money(r.cmp.from)+' para '+money(r.cmp.to)+' (concorrência '+r.cmp.lvl+', n='+r.cmp.n+')':''); }
@@ -1178,43 +1178,43 @@ function evaluate(r){
  else r.riskLbl='médio';
  const pend=[]; if(!r.fz) pend.push('zona FEMA'); if(!r.zon) pend.push('zoneamento'); if(!r.hasPO) pend.push('hipotecas/dívidas (sem registro PropertyOnion)'); if(!isLand(r)&&!r.sqft) pend.push('área construída'); if(!r.util) pend.push('água/esgoto');
  r.pend=pend;
- const scoreRoi = r.roi;
+// ---- NOTA (reformulada em 14/12/2026 – Fernando t385u): a nota só ORDENA (nunca corta) e mede OPORTUNIDADE (ROI, NET, idade, confiança do valor, revenda).
+ // O que já está descontado no lance máx./P&L (reforma, hipoteca que sobrevive, multa de code enforcement, HOA, impostos) não tira pontos de novo.
+ // Pesam forte: enchente, área úmida, distância de Orlando, problema sem conserto (EVITAR, valor suspeito) e dívida grande que passa ao comprador (proporcional ao valor).
+ // O lance do banco (julgamento acima do nosso teto) é secundário: o banco costuma baixar – ROI/NET da nota = metade no lance realista, metade no nosso teto.
+ let scoreRoi = r.roi, scoreNet = r.net; r.scSoft = false;
+ if(r.t==='FC' && r.ref!=null && r.mb>0 && r.ref>r.mb && r.xbid!=null && r.xbid>r.mb && r.roi!=null && arv){ const pm=pnl(r,r.mb,o); if(pm.roi!=null){ scoreRoi=0.5*r.roi+0.5*pm.roi; scoreNet=0.5*(r.net||0)+0.5*pm.net; r.scSoft=true; } }
  if(scoreRoi==null){ r.scR=null; r.spR={}; }
  else {
-  const roiPts=clamp(scoreRoi/0.40,0,1)*30, netPts=clamp((r.net||0)/50000,0,1)*25,
-        margPts=(clamp(r.cush/0.15,-1,1)+1)/2*25, riskPts={baixo:10,medio:5,alto:0}[r.risk]||0, falta=Math.min(15,pend.length*3);
-  r.scR=Math.round(clamp(roiPts+netPts+margPts+riskPts-falta,0,100)); r.spR={roi:roiPts,net:netPts,marg:margPts,risk:riskPts,falta:-falta};
+  const roiPts=clamp(scoreRoi/0.40,0,1)*40, netPts=clamp((scoreNet||0)/50000,0,1)*30,
+        margPts=(clamp(r.cush/0.15,-1,1)+1)/2*25, falta=Math.min(15,pend.length*3);
+  r.scR=Math.round(clamp(roiPts+netPts+margPts-falta,0,100)); r.spR={roi:roiPts,net:netPts,marg:margPts,falta:-falta};
  }
  const built=!isLand(r) && r.ty!=='Comercial' && r.ty!=='Outro';
  if(scoreRoi==null && r.roi==null){ r.sc=null; r.sp={}; r.scKind='—'; }
  else if(built){
-  const roiP=clamp((scoreRoi!=null?scoreRoi:0)/0.40,0,1)*30, netP=clamp((r.net||0)/75000,0,1)*10, rehP=(1-clamp((o.rehab||0)/40000,0,1))*15;
-  const yrP=r.yr?(r.yr>=2015?15:r.yr>=2005?12:r.yr>=1995?9:r.yr>=1980?6:3):5;
+  const roiP=clamp((scoreRoi!=null?scoreRoi:0)/0.40,0,1)*40, netP=clamp((scoreNet||0)/75000,0,1)*15;
+  const yrP=r.yr?(r.yr>=2015?12:r.yr>=2005?10:r.yr>=1995?7:r.yr>=1980?5:2):4;
   const ce=r.comps&&r.comps.est; const agree = ce ? Math.abs(arv/ce-1)<=0.2 : (r.avm && (r.mkt||r.jv) && Math.max(r.avm,(r.mkt||r.jv))/Math.min(r.avm,(r.mkt||r.jv))<=1.35);
   const confP=(r.hasPO?3:0)+(r.avm?3:0)+(agree&&!r.suspect?4:0);
   const headP=clamp((r.cush||0)/0.15,0,1)*5;
-  const mktP=r.rt?r.rt.sc/100*10:5;
-  const distP=r.dist==null?2:r.dist<=25?5:r.dist<=50?4:r.dist<=100?3:r.dist<=150?2:1;
-  const pen=Math.min(30,r.fl.filter(f=>HI.includes(f)).length*10);
-  const concP=compPen(r), ctyP=countyPen(r);
-  let s=clamp(roiP+netP+rehP+yrP+confP+headP+mktP+distP-pen-concP-ctyP,0,100);
-  r.sc=Math.round(s); r.sp={roi:roiP,net:netP,rehab:rehP,ano:yrP,conf:confP,folga:headP,mercado:mktP,dist:distP,risco:-pen,conc:-concP,condado:-ctyP}; r.scKind='BidToFlip adaptada';
+  const mktP=r.rt?r.rt.sc/100*12:6;
+  const ctyP=countyPen(r)*0.5;
+  r.sp={roi:roiP,net:netP,ano:yrP,conf:confP,folga:headP,mercado:mktP,condado:-ctyP}; r.sc=Math.round(clamp(Object.values(r.sp).reduce((a,b)=>a+b,0),0,100)); r.scKind='BidToFlip adaptada (14/12)';
  } else if(isLand(r) && scoreRoi!=null){
   const dim=(x,k)=>1-Math.exp(-Math.max(0,x)/k);
-  const roiP=dim(scoreRoi,0.55)*32, netP=dim(Math.max(0,r.net||0),50000)*22;
+  const roiP=dim(scoreRoi,0.55)*35, netP=dim(Math.max(0,scoreNet||0),50000)*24;
   const ce=r.comps&&r.comps.est;
   let compP=0;
   if(ce && arv){ const ratio=Math.max(arv,ce)/Math.min(arv,ce); compP=ratio<=1.25?14:ratio<=1.5?9:ratio<=2?4:0; }
-  const distP=r.dist==null?1:r.dist<=20?6:r.dist<=35?5:r.dist<=50?4:r.dist<=80?3:1;   // 26/10: peso 14 → 6 (lote = Flórida toda)
   const ac=r.ac||0;
   const sizeP=(ac>=0.15&&ac<=1.25)?8:(ac>0&&ac<=2.05)?4:0;
-  const riskP={baixo:6,medio:4,alto:0}[r.risk]||0;
-  const falta=Math.min(12,(r.pend||[]).length*3);
-  const LQ=lotLiq(r); r.liq=LQ; const liqP=LQ.p, concP=compPen(r), ctyP=countyPen(r);
-  r.sc=Math.round(clamp(roiP+netP+compP+distP+sizeP+riskP+liqP-falta-concP-ctyP,0,100));
-  r.sp={roi:roiP,net:netP,comps:compP,dist:distP,tam:sizeP,risk:riskP,liq:liqP,falta:-falta,conc:-concP,condado:-ctyP};
-  r.scKind='lote: curva de ROI/NET (não satura em 40% / US$ 50 mil)';
+  const falta=Math.min(9,(r.pend||[]).length*2);
+  const LQ=lotLiq(r); r.liq=LQ; const liqP=LQ.p, ctyP=countyPen(r)*0.5;
+  r.sp={roi:roiP,net:netP,comps:compP,tam:sizeP,liq:liqP,falta:-falta,condado:-ctyP}; r.sc=Math.round(clamp(Object.values(r.sp).reduce((a,b)=>a+b,0),0,100));
+  r.scKind='lote: curva de ROI/NET (14/12)';
  } else { r.sc=r.scR; r.sp=r.spR; r.scKind='radar do Fernando'; }
+ if(r.sc!=null && r.scSoft) r.scKind+=' · lance do banco: ROI/NET 50% no lance realista, 50% no nosso teto';
  // surviving liens: deducted in the P&L (estimated balance) + warning + moderate score penalty – no automatic PASS
  const V=verdict(r); r.vd=V.vd; r.vdWhy=V.why; if(r.vd==='FLIP'||r.vd==='CONSIDERAR'){ const DS=dossier(r); if(DS.n<DS.m) r.vdWhy+=' · Dossiê '+DS.n+' de '+DS.m+' fontes – falta: '+DS.miss.join(', ')+' (PROPOSTA 21)'; } r.vdSub=V.sub||null; r.vdMan=!!V.man; r.vdWas=V.was||null;
  r.kat = r.roi==null ? 'SEM DADOS' : r.vd==='PASSAR' ? 'NO ROOM' : r.vd==='DISPUTADO' ? 'CONTESTED' : r.vd==='TITULO' ? 'CONFERIR TÍTULO' : r.vd==='PROCESSO' ? 'CONFERIR PROCESSO' : r.jmax ? 'J>MAX' : r.net<PR.lownet ? 'LUCRO BAIXO' : 'VIÁVEL';
@@ -1227,27 +1227,49 @@ function evaluate(r){
  r.fl=r.fl.filter(f=>f!=='gleba'); { const gac=(r.geo&&r.geo.ac!=null)?r.geo.ac:r.ac; if(r.ty==='Terreno'&&gac!=null&&gac>=5) r.fl.push('gleba'); }
  const lot=lotLimits(r);
  r.lotBadges=lot?lot.badges:[];
- if(r.sc!=null){
-  let s=r.sc; const s00=s;
-  if(r.ty==='Casa') s+=3;
-  if(r.clean) s+=4;
-  if(r.hist&&r.hist.length) s-=Math.min(12, 4*r.hist.length);
-  if(r.suspect) s=Math.min(s-20, 60);
-  if(r.fl.includes('avoid')) s-=15; else if(!built && (r.fl.includes('mtg')||r.fl.includes('surv'))) s-=10;   // built: −10 per HI flag above
-  if(r.vd==='DISPUTADO') s=Math.min(s-10,60);   // can try up to the max bid, but likely to lose: never above FLIP/CONSIDERAR deals
-  if(r.vd==='PASSAR') s=Math.min(s,35);
+if(r.sc!=null){
+  // penalidades (14/12): só o que NÃO está no lance máx./P&L, ou o que é grande/sem conserto
+  const pn=scorePens(r,o,arv); const sp=r.sp;
+  Object.keys(pn).forEach(k=>{ sp[k]=pn[k]; });
+  if(r.ty==='Casa') sp.casa=3;
+  if(r.clean) sp.limpo=4;
+  let s=clamp(Object.values(sp).reduce((a,b)=>a+(+b||0),0),0,100); const s00=Math.round(s);
+  if(r.vd==='PASSAR') s=Math.min(s,35);   // sem lance que dê 17%: o veredito já diz; a nota segue ordenando
   if(lot && !lot.qualify) s=Math.min(s,55);
-  // data-confidence caps (out/2026): a high score only on numbers that were checked
+  // tetos de confiança dos dados (out/2026; afrouxados em 14/12): número não conferido não lidera a lista
   const caps=[];
-  if(r.fl.includes('nobid') || (r.t==='FC' && r.ref==null)) caps.push([60,'sem julgamento conferido']);
+  if(r.suspect) caps.push([60,'valor suspeito']);
+  if(r.fl.includes('nobid') || (r.t==='FC' && r.ref==null)) caps.push([65,'sem julgamento conferido']);
   if(r.fl.includes('mlot')) caps.push([50,'processo com vários lotes']);
-  if(r.t==='TD' && (r.fl.includes('red')||r.fl.includes('hmtd'))) caps.push([60,'tax deed com resgate provável/homestead']);
-  if(r.ty==='Comercial' || r.ty==='Outro') caps.push([50,'comercial/outro: avaliação fraca']);
-  if(built && !r.man && !((r.comps&&r.comps.n)>=3)) caps.push([70,'menos de 3 comps']);
+  if(r.t==='TD' && (r.fl.includes('red')||r.fl.includes('hmtd'))) caps.push([65,'tax deed com resgate provável/homestead']);
+  if(r.ty==='Comercial' || r.ty==='Outro') caps.push([55,'comercial/outro: avaliação fraca']);
+  if(built && !r.man && !((r.comps&&r.comps.n)>=3)) caps.push([75,'menos de 3 comps']);
   caps.forEach(([c])=>{ s=Math.min(s,c); });
   r.scCap=caps.length?caps.map(c=>c[1]+' (teto '+c[0]+')').join(' · '):null;
-  r.sc=Math.round(clamp(s,0,100)); r.scAdj=(r.sc!==s00)?((r.sc-s00>0?'+':'')+(r.sc-s00)+' (casa/negócio limpo/já foi a leilão/valor suspeito/DISPUTADO/SEM ESPAÇO/tetos)'):null;
+  r.sc=Math.round(clamp(s,0,100)); r.scAdj=(r.sc!==s00)?((r.sc-s00>0?'+':'')+(r.sc-s00)+' (tetos: PASSAR 35, lote sem comps 55, dados não conferidos)'):null;
  }
+}
+// penalidades da nota (14/12/2026, Fernando t385u). Retorna {chave: pontos negativos}. Nada aqui muda lance máx., P&L ou veredito.
+function scorePens(r,o,arv){
+ const P={}, fl=r.fl||[], g=r.geo||{};
+ // distância de Orlando: curva suave (smoothstep) – 0 até 25 mi, −20 a partir de 200 mi; sem distância conhecida: −4
+ if(r.dist==null) P.dist=-4; else { const t=clamp((r.dist-25)/175,0,1); P.dist=-20*t*t*(3-2*t); }
+ // enchente (polígono FEMA da parcela, senão a zona A/V do ponto) e área úmida (USFWS NWI)
+ const sf=g.sfhaPct; const fz = (sf!=null) ? 20*clamp(sf/50,0,1) : (fl.includes('flood') ? 14 : 0); if(fz>0) P.enchente=-fz;
+ if((g.wetPct||0)>0) P.umida=-30*clamp(g.wetPct/25,0,1);
+ // problema sem conserto
+ if(fl.includes('avoid')) P.evitar=-15;
+ if(r.suspect) P.suspeito=-15;
+ // dívida grande que passa ao comprador: proporcional ao valor (hipoteca que sobrevive + multa de code enforcement). Dívida pequena já está no lance máx.: sem pontos.
+ const D=((o&&o.lien)||0)+ceAmt(r);
+ if(D>0 && arv>0) { const sh=D/arv, pt=25*clamp((sh-0.10)/0.60,0,1); if(pt>0) P.divida=-pt; }
+ else if(!(D>0)) {   // sinal de dívida que NÃO está no lance máx. (saldo desconhecido): peso fixo menor, uma vez só
+  const u = fl.includes('survUnk') ? 9 : (fl.includes('mtg')||fl.includes('surv')||fl.includes('jr')) ? 6 : fl.includes('code') ? 5 : 0; if(u>0) P.incerta=-u; }
+ // já foi a leilão: −3 por vez (máx. −9)
+ if(r.hist&&r.hist.length) P.hist=-Math.min(9,3*r.hist.length);
+ // lance do banco acima do nosso teto: SECUNDÁRIO (só um empurrão; sem teto de nota). O ROI/NET da nota já pesa só metade do lance do banco.
+ if(r.vd==='DISPUTADO') P.disp=-3;
+ return P;
 }
 function lotLimits(r){
  if(!isLand(r)) return null;
@@ -1531,7 +1553,7 @@ function filt(F,ignoreCat){
 const nz=(v,d)=> v==null||!isFinite(v) ? d : v;
 const SORTS={
  sc:(a,b)=>nz(b.sc,-1)-nz(a.sc,-1)||((b.ty==='Casa')-(a.ty==='Casa'))||((b.ty==='Townhouse')-(a.ty==='Townhouse'))||(isRes(b)|0)-(isRes(a)|0)||nz(b.net,-1e12)-nz(a.net,-1e12),
- net:(a,b)=>nz(b.net,-1e12)-nz(a.net,-1e12), roi:(a,b)=>nz(b.roi,-1e9)-nz(a.roi,-1e9), roiA:(a,b)=>nz(b.roiA,-1e9)-nz(a.roiA,-1e9), cush:(a,b)=>nz(b.cush,-1e9)-nz(a.cush,-1e9),
+ net:(a,b)=>nz(b.net,-1e12)-nz(a.net,-1e12), rep:(a,b)=>nz(a.rep,1e12)-nz(b.rep,1e12), roi:(a,b)=>nz(b.roi,-1e9)-nz(a.roi,-1e9), roiA:(a,b)=>nz(b.roiA,-1e9)-nz(a.roiA,-1e9), cush:(a,b)=>nz(b.cush,-1e9)-nz(a.cush,-1e9),
  cap:(a,b)=>nz(b.cap,-1e9)-nz(a.cap,-1e9), xroi:(a,b)=>nz(b.roiXp,-1e9)-nz(a.roiXp,-1e9),
  date:(a,b)=>a.date.localeCompare(b.date)||nz(b.sc,-1)-nz(a.sc,-1), yr:(a,b)=>nz(b.yr,0)-nz(a.yr,0), arv:(a,b)=>nz(b.val,-1)-nz(a.val,-1), pov:(a,b)=>nz(b.pov,-1)-nz(a.pov,-1),
  yld:(a,b)=>nz(b.yld,-1)-nz(a.yld,-1), dist:(a,b)=>nz(a.dist,1e9)-nz(b.dist,1e9), rt:(a,b)=>nz(b.rt&&b.rt.sc,-1)-nz(a.rt&&a.rt.sc,-1),
@@ -1735,6 +1757,9 @@ const OPT = r=>{
 };
 const refLbl = r=> r.nobid?'Expected Price / —':r.t==='FC'?'Final Judgment':r.t==='TD'?'Opening Bid':'Lance/preço';
 const flagBtn = r=> '<button class="fsw '+(FLG[r.id]||'')+'" data-flag="'+r.id+'" title="Marcar cor: '+(FLG[r.id]?FLAGL[FLG[r.id]]:'nenhuma')+'"></button>';
+// 14/12/2026 (Fernando t386u, só exibição): julgamento (oficial ou estimativa rotulada) e reforma estimada nas tabelas e nos cartões. Não muda conta.
+const refShow = r=> r.ref!=null ? money(r.ref) : (r.fjPO ? '<span class="c-mut" title="Julgamento estimado pelo PropertyOnion – não é o valor oficial do clerk">~'+money(r.fjPO)+' <span class="mini">(est. PO)</span></span>' : '—');
+const rehabCell = r=> r.rep==null ? '<span class="c-mut">—</span>' : '<b>'+money(r.rep)+'</b><div class="mini" title="'+esc(r.repw||'Estimativa de reforma das premissas')+'">estimada'+(r.repHi?' · até '+money(r.repHi):'')+'</div>';
 const COLS=[
  ['star','★',r=>'<button class="star'+(FAV.has(r.id)?' on':'')+'" data-star="'+r.id+'" title="Favorito">'+(FAV.has(r.id)?'★':'☆')+'</button> '+flagBtn(r)+' <button class="btn sm" data-cand="'+r.id+'" title="Meus candidatos" style="padding:2px 6px;font-size:11px">'+(CAND[r.id]?'✓':'＋')+'</button>',null,1],
  ['n','#',(r,i)=>'<span class="c-mut">'+(i+1)+'</span>',null,1],
@@ -1746,8 +1771,9 @@ const COLS=[
  ['type','Leilão',r=>TYPES[r.t]+(r.plat?'<div class="mini">'+esc(r.plat)+'</div>':''),null,1],
  ['val','ARV (Resale Value)',r=>r.val==null?'<span class="c-mut">sem valor</span><div class="mini">'+esc(noValWhy(r))+'</div>':money(r.val)+'<div class="mini" title="'+esc(r.vsrc||'')+'">'+esc(vsrcShort(r))+'</div>'+(r.ppsf?'<div class="mini">'+money(r.ppsf)+'/sqft'+(r.ppsfVs!=null?' · <span class="'+(r.ppsfVs>0.15?'c-amber':r.ppsfVs<-0.15?'c-green':'')+'">'+sgn(r.ppsfVs,0)+' vs ZIP</span>':'')+'</div>':''),'arv',1,'num'],
  ['pov','POV',r=>r.pov?money(r.pov)+'<div class="mini">conf. '+(r.povConf!=null?r.povConf:'—')+(r.povAsArv?' · <span class="c-green">ARV</span>':'')+'</div>':'—','pov',1,'num'],
- ['ref','Final Judgment / Opening Bid',r=>'<span class="'+(r.jmax?'c-red':'')+'">'+money(r.ref)+'</span>'+(r.refPct!=null?'<div class="mini '+(r.refPct>0.7?'c-red':'')+'">'+sgn(r.refPct-1,0)+' vs valor</div>':''),'refPct',1,'num'],
+ ['ref','Final Judgment / Opening Bid',r=>'<span class="'+(r.jmax?'c-red':'')+'">'+refShow(r)+'</span>'+(r.refPct!=null?'<div class="mini '+(r.refPct>0.7?'c-red':'')+'">'+sgn(r.refPct-1,0)+' vs valor</div>':''),'refPct',1,'num'],
  ['mb',()=>'Max Bid ('+nf(PR.ret)+'%)',r=>'<b>'+money(r.mb)+'</b>'+(r.man&&r.man.ceiling!=null?'<div class="mini c-gold">teto manual</div>':'')+'<div class="mini">Deposit '+money(r.dep)+'</div>'+(r.t==='FC'&&isAucDay(r)?'<div>'+bankToday(r)+'</div>':''),'mb',1,'num'],
+ ['rep','Reforma est.',rehabCell,'rep',1,'num'],
  ['net','NET',r=>'<b class="'+(r.net>=0?'c-green':'c-red')+'" title="No lance realista '+esc(money(r.xbid))+'">'+money(r.net)+'</b>','net',1,'num'],
  ['roi','ROI',r=>'<span class="'+(r.roi>=PR.flip/100?'c-green':r.roi>=PR.ret/100?'c-amber':'c-red')+'" title="Lance realista '+esc(money(r.xbid))+'">'+pct(r.roi)+'</span>'+roiNote(r),'roi',1,'num'],
  ['roiA','ROI/ano',r=>'<span title="ROI no lance realista ÷ '+nf(r.ttf)+' meses de posse × 12 (simples)">'+pct(r.roiA)+'</span><div class="mini">'+(r.ttf!=null?nf(r.ttf)+' meses':'')+'</div>','roiA',1,'num'],
@@ -1907,6 +1933,7 @@ const DCOLS=[
  ['Zillow',r=>r.zw&&r.zw.v?'<b>'+money(r.zw.v)+'</b><div class="mini">'+esc(r.zw.d||'')+'</div>':'<span class="c-mut">—</span>'],
  ['Vendas vizinhas',r=>{ const ut=nsTo(r); return (r.ns&&r.ns.n?'<b>'+money(r.ns.med)+'</b><div class="mini">'+r.ns.n+' venda'+(r.ns.n>1?'s':'')+(r.ns.n<3?' (poucas)':'')+'</div>':'<span class="c-mut">—</span>')+(ut?'<div class="mini c-amber" title="O rol de vendas do DOR (Flórida) vai só até este mês: vendas mais recentes não aparecem – conferir no Zillow/Redfin">vendas até '+ut+'</div>':''); }],
  ['Teto',r=>'<b>'+money(r.mb)+'</b><div class="mini">lance máx. '+nf(PR.ret)+'%</div><div class="mini">'+tiersMini(r)+'</div>'+(r.t==='FC'&&isAucDay(r)?'<div>'+bankToday(r)+'</div>':'')],
+ ['Reforma est.',rehabCell],
  ['Título',titleCell],
  ['Veredito',r=>vdHtml(r,true)+(valMis(r)?'<div><span class="bdg amb">⚠ valores não batem</span></div>':'')+(r.arvSrc==='fraca'?'<div><span class="bdg">estimativa fraca</span></div>':'')+(r.repHi?'<div><span class="bdg amb" title="'+esc(r.repw||'')+'">obra '+money(r.rep)+' – '+money(r.repHi)+'</span></div>':''),'wrap']];
 let dShown=0;
@@ -1924,7 +1951,7 @@ function card(r){
  return '<article class="card" data-id="'+r.id+'"><div class="ph">'+ph+'<div class="tl"><span class="cat '+r.katk+'">'+r.kat+'</span>'+vdHtml(r,true)+'<span class="bdg">'+TYPES[r.t]+'</span><span class="ty">'+r.ty+'</span></div><div class="tr"><span class="sc '+scCls(r.sc)+'">'+(r.sc==null?'—':r.sc)+'</span></div><div class="bl">🗓 '+whenLbl(r.date)+'</div></div>'+
   '<div class="bd"><div style="display:flex;justify-content:space-between;gap:8px"><div class="pa">'+esc(r.addr)+'</div><span>'+flagBtn(r)+' <button class="star'+(FAV.has(r.id)?' on':'')+'" data-star="'+r.id+'">'+(FAV.has(r.id)?'★':'☆')+'</button> <button class="btn sm" data-cand="'+r.id+'" title="Meus candidatos" style="padding:2px 6px;font-size:11px">'+(CAND[r.id]?'✓':'＋')+'</button></span></div><div class="pf">'+facts(r)+' · '+esc(r.co)+' · '+distLbl(r)+'</div>'+
   '<div class="pf"><b>'+whenLbl(r.date)+'</b> · <span class="tmr" title="'+CASH_TIP+'">Cash to Close</span> <b>'+money(r.cash)+'</b> <span class="mini">(lance '+money(r.xbid)+' · depósito '+money(r.xbid!=null?r.xbid*PR.dep/100:null)+')</span></div>'+
-  '<div class="kv4"><div><span title="Lucro no lance realista">NET</span><b class="'+(r.net>=0?'c-green':'c-red')+'">'+money(r.net)+'</b></div><div><span title="ROI no lance realista">ROI</span><b>'+pct(r.roi)+'</b></div><div><span>'+refLbl(r)+'</span><b>'+money(r.ref)+'</b></div><div><span title="Teto em 3 degraus (Fernando 01/12): '+nf(PR.ret)+'% padrão, '+nf(PR.ret15)+'% e '+nf(PR.ret13)+'% (triagem). NET mínimo e estresse valem em cada degrau.">Max Bid ('+pctp(PR.ret,0)+')</span><b>'+money(r.mb)+'</b><span class="mini">'+tiersMini(r)+'</span></div><div><span title="'+esc(r.vsrc||'ARV')+'">ARV</span><b>'+money(r.val)+'</b></div><div><span title="Aluguel forte = yield bruto acima da premissa">Rent / Gross Yield</span><b>'+(r.rent?money(r.rent)+' · '+pct(r.yld):'—')+'</b></div></div>'+
+  '<div class="kv4"><div><span title="Lucro no lance realista">NET</span><b class="'+(r.net>=0?'c-green':'c-red')+'">'+money(r.net)+'</b></div><div><span title="ROI no lance realista">ROI</span><b>'+pct(r.roi)+'</b></div><div><span>'+refLbl(r)+'</span><b>'+refShow(r)+'</b></div><div><span title="Teto em 3 degraus (Fernando 01/12): '+nf(PR.ret)+'% padrão, '+nf(PR.ret15)+'% e '+nf(PR.ret13)+'% (triagem). NET mínimo e estresse valem em cada degrau.">Max Bid ('+pctp(PR.ret,0)+')</span><b>'+money(r.mb)+'</b><span class="mini">'+tiersMini(r)+'</span></div><div><span title="Reforma estimada (premissas): já está no NET/ROI e no lance máx.">Reforma est.</span><b>'+money(r.rep)+'</b><span class="mini">estimada'+(r.repHi?' · até '+money(r.repHi):'')+'</span></div><div><span title="'+esc(r.vsrc||'ARV')+'">ARV</span><b>'+money(r.val)+'</b></div><div><span title="Aluguel forte = yield bruto acima da premissa">Rent / Gross Yield</span><b>'+(r.rent?money(r.rent)+' · '+pct(r.yld):'—')+'</b></div></div>'+
   roiNote(r)+
   '<div>'+rtBadge(r.rt)+badges(r)+'</div><div>'+linksH(r)+'</div></div></article>';
 }
@@ -2682,10 +2709,10 @@ function renderHow(){
  '<p><b>Lance realista (capa do ROI, do NET, da nota e da ordenação Melhor nota).</b> O lance inicial do tax deed é só o imposto e infla o ROI. <b>Foreclosure:</b> o julgamento não é piso – quando ele passa do que o imóvel vale para o banco (≈ 85% do ARV − reforma), o preço esperado é o <b>menor</b> entre o julgamento (× razão vendido/julgamento do condado, se < 1), o preço histórico do condado e a regra dos 70% (70% do ARV − reforma); se o julgamento está abaixo disso, o banco dá lance até ele e o julgamento continua sendo o piso. Depois valem os pisos (3) e (4). <b>Tax deed e demais:</b> o lance da capa é o <b>maior</b> entre: (1) lance inicial ou julgamento; (2) preço esperado do histórico do condado, quando existe; (3) fração do lance máximo de '+pctp(PR.ret,0)+' — tax deed 55%, foreclosure 70%, leilão privado 50%, governo 45%; (4) fração do ARV — tax deed 28%, foreclosure 40%, privado 30%, governo 25%. Premissa “Tax deed: NET/ROI no preço esperado” = 0 desliga esse piso e volta ao lance inicial. O ROI no lance inicial fica só numa nota pequena. Caixa para o lance = depósito de '+pctp(PR.dep,0)+' + clerk + doc stamps nesse lance realista.</p>'+
  '<h4>2. Lance máximo e escada</h4><p><b>Lance máximo = o maior lance que ainda dá '+pctp(PR.ret)+' de ROI</b> (forma fechada da mesma conta, incluindo a taxa escalonada do clerk). Escada no detalhe: '+pctp(PR.ret,0)+' (mínimo), 25%, 30%'+([25,30].includes(PR.flip)?'':', '+pctp(PR.flip,0)+' (FLIP)')+', 70% do ARV − reforma, break-even, preço esperado e julgamento. <b>Depósito</b> = '+pctp(PR.dep,0)+' do lance.</p>'+
  '<h4>3. Veredito e categoria</h4><table><tr><th>Item</th><th>Regra</th></tr>'+
- '<tr><td>Verdict (veredito)</td><td>Pergunta: <b>há espaço para dar lance?</b> <b>NO ROOM</b> (sem espaço) = nenhum lance dá '+pctp(PR.ret)+', ou tax deed com lance inicial (mínimo obrigatório) acima do lance máx. · <b>CONTESTED – lance até US$ X</b> (disputado) = foreclosure com julgamento acima do lance máx. (o banco muitas vezes aceita menos que o julgamento: nos resultados, cerca de metade das vitórias de terceiros foi abaixo do julgamento) ou preço esperado acima do lance máx. · <b>FLIP</b> / <b>CONSIDER</b> (considerar) = preço esperado ≤ lance máx., ROI no preço esperado ≥ '+pctp(PR.flip)+' / ≥ '+pctp(PR.ret)+'. Hipoteca que sobrevive desconta o saldo estimado e reduz a nota, sem PASSAR automático.</td></tr>'+
+ '<tr><td>Verdict (veredito)</td><td>Pergunta: <b>há espaço para dar lance?</b> <b>NO ROOM</b> (sem espaço) = nenhum lance dá '+pctp(PR.ret)+', ou tax deed com lance inicial (mínimo obrigatório) acima do lance máx. · <b>CONTESTED – lance até US$ X</b> (disputado) = foreclosure com julgamento acima do lance máx. (o banco muitas vezes aceita menos que o julgamento: nos resultados, cerca de metade das vitórias de terceiros foi abaixo do julgamento) ou preço esperado acima do lance máx. · <b>FLIP</b> / <b>CONSIDER</b> (considerar) = preço esperado ≤ lance máx., ROI no preço esperado ≥ '+pctp(PR.flip)+' / ≥ '+pctp(PR.ret)+'. Hipoteca que sobrevive desconta o saldo estimado (a nota só perde pontos se a dívida for grande), sem PASSAR automático.</td></tr>'+
  '<tr><td>Categoria (estilo BidToFlip)</td><td><b>NO ROOM</b> / <b>CONTESTED</b> = veredito › <b>J>MAX</b> julgamento acima de 70% do ARV − reforma › <b>LUCRO BAIXO</b> NET abaixo de '+money(PR.lownet)+' › <b>VIÁVEL</b>. Sem valor = SEM DADOS.</td></tr>'+
  '<tr><td>JR-LIEN?</td><td>Foreclosure com julgamento menor que 50% do valor (típico de HOA/2ª hipoteca – a 1ª pode sobreviver).</td></tr></table>'+
- '<h4>4. Nota 0–100</h4><p>A nota usa o <b>ROI realista</b>. Casa ganha +3 e negócio limpo +4 (casa fica à frente de condo no empate). <b>Casas, townhouses, condos, mobile e multifamily:</b> ROI (0–30, cheio com 40%) + NET (0–10, cheio com US$ 75 mil) + reforma baixa (0–15) + idade (3–15) + confiança do valor (0–10) + folga até o lance máximo (0–5) + revenda do ZIP (0–10) + distância de Orlando (1–5; mais perto pesa mais) − 10 por risco alto (máx. −30). EVITAR: máx. 10 · hipoteca que sobrevive: máx. 15.<br><b>Lotes e terrenos:</b> curva com retorno decrescente (ROI e NET não estouram em 40% / US$ 50 mil) + acordo com comps + distância (1–6; desde 26/10, antes 14) + tamanho + <b>liquidez do bairro</b> (0–14: vendas de lote vago em 12 meses ÷ lotes vagos no raio ≈0,5 mi / subdivisão, até 10; construtoras comprando, até 4; sem dado = 4). Nota alta só com uso 000 (vago residencial), até ~2 acres e ≥3 comps. Sem comps, gleba &gt;5 acres ou uso comercial/agrícola: teto 55 e selo. Comercial e outros: a conta antiga. <b>Concorrência (26/10):</b> com os resultados do RealAuction, por condado × tipo × lote/construído, o preço esperado sobe para o menor entre (vendido ÷ preço esperado) × preço esperado, (vendido ÷ valor) × valor e o teto de 65%/90% do valor — nunca desce; se passar do nosso lance máx. vira DISPUTADO. Onde a sala costuma pagar acima do nosso máx. (≥ 3 casos no condado): até −8. <b>Condado com pouco arremate a terceiros</b> (vendidos ÷ leilões realizados &lt; 50% / 75% da média da Flórida, ex. Lee ≈13%): −6 / −3. Passe o mouse na nota para ver cada parcela. <b>Valor suspeito:</b> −20 e teto 60. <b>Já foi a leilão:</b> −4 por vez (máx. −12). Título ou liens não verificados nunca aparecem como risco baixo (fica “risco médio: não verificado”). Filtro padrão: <b>Residencial</b>.</p>'+
+ '<h4>4. Nota 0–100 (reformulada em 14/12/2026, pedido do Fernando)</h4><p>A nota <b>só ordena</b> (nunca corta item) e mede <b>oportunidade</b>. Não muda lance máximo, degraus 17/15/13%, P&amp;L nem veredito. <b>Regra de ouro: o que já está descontado no lance máximo e no P&amp;L (reforma, hipoteca que sobrevive, multa de code enforcement, HOA, impostos) não tira pontos de novo.</b><br><b>Pontos positivos – casas, townhouses, condos, mobile e multifamily:</b> ROI (0–40, cheio com 40%) + NET (0–15, cheio com US$ 75 mil) + idade (2–12) + confiança do valor (0–10: PropertyOnion, AVM, acordo com comps) + folga até o lance máximo (0–5) + revenda do ZIP (0–12) + casa +3 + negócio limpo +4. A reforma deixou de ser parcela da nota (já está no ROI/NET). <b>Lotes:</b> curva de ROI (0–35) e NET (0–24) com retorno decrescente + acordo com comps (0–14) + tamanho (0–8) + liquidez do bairro (0–14) − dados pendentes (até −9). <b>Comercial/outros:</b> a conta de radar (ROI 40 + NET 30 + folga 25 − dados pendentes).<br><b>Penalidades fortes (só o que pesa de verdade):</b> <b>distância de Orlando</b> – curva suave, 0 até 25 mi e até −20 a 200 mi (antes no máximo 4 pontos de diferença); sem distância conhecida −4 · <b>zona de inundação</b> – até −20 pela % do polígono da parcela na zona FEMA A/V (50% ou mais = −20; sem polígono, zona A/V do ponto = −14) · <b>área úmida</b> – até −30 (25% ou mais do lote) · <b>EVITAR</b> −15 · <b>valor suspeito</b> −15 e teto 60 · <b>dívida grande que passa ao comprador</b> (hipoteca que sobrevive + multa de code enforcement): até −25, proporcional ao tamanho da dívida sobre o valor (nada até 10% do valor; −25 a partir de 70%) · <b>dívida possível sem valor conhecido</b> (saldo desconhecido, JR-LIEN?, Code Enforcement no processo): −9 / −6 / −5, uma vez só · já foi a leilão −3 por vez (máx. −9).<br><b>Lance do banco (secundário):</b> o banco costuma baixar o lance no processo. Em foreclosure com julgamento acima do nosso teto, o ROI e o NET da nota são a <b>média</b> entre o lance realista e o nosso teto de '+pctp(PR.ret,0)+' (nos resultados, cerca de metade das vitórias de terceiros foi abaixo do julgamento). DISPUTADO perde só 3 pontos, sem teto de nota; o selo e o veredito continuam iguais. Condado com pouco arremate a terceiros: −3 / −1,5 (metade do antigo). A concorrência da sala não tira mais pontos: já sobe o preço esperado, que entra no ROI.<br><b>Tetos de confiança dos dados</b> (um número não conferido não lidera a lista): sem julgamento conferido 65 · processo com vários lotes 50 · tax deed com resgate provável/homestead 65 · comercial/outro 55 · casa com menos de 3 comps 75 · valor suspeito 60 · lote sem comps/gleba/uso comercial 55 · SEM ESPAÇO (PASSAR) 35. Passe o mouse na nota para ver cada parcela. Título ou liens não verificados nunca aparecem como risco baixo (“risco médio: não verificado”). Filtro padrão: <b>Residencial</b>.</p>'+
  '<h4>4b. Valor suspeito</h4><p>Se o ARV/POV passar de 2× a estimativa por comps (ou o contrário), se o mercado PO for mais de 2× o just value/avaliação (um mercado de US$ 122 ou muito menor que o just value é ignorado, não derruba o valor), ou se o ARV passar de 2× o valor oficial (avaliação no leilão, mercado ou just value — o maior, não um campo isolado), entra o selo <b>Valor suspeito</b> e o ROI usa o <b>menor</b> número. O texto do valor descreve a regra que realmente escolheu o número (comps locais, comps ampliados de 1–2 mi, POV/AVM com selo Estimativa, ou valor do condado ÷ 0,85).</p>'+
  '<h4>5. ARV (valor de venda), reforma e aluguel</h4><p><b>Valor de venda — análise local (out/2026).</b> Para cada imóvel o painel procura vendas qualificadas do cadastro DOR (código 01, sem venda de várias parcelas, ≥ US$ 1 mil e entre 0,25× e 4× o just value do próprio imóvel) dos <b>últimos 18 meses</b>, do mesmo tipo de uso e tamanho parecido (lote ±50% da área; casa ±25% da área e ano ±15). Ordem: <b>mesma subdivisão</b> (nome da planta na descrição legal; em loteamentos gigantes como Spring Hill, só a ≤ 1 mi) → <b>≈0,5 mi</b> (mesma seção) → <b>≈1 mi</b> → <b>≈3 mi</b>; o primeiro nível com 3 vendas vale. A distância é aproximada pelo centro da seção PLSS (o cadastro não tem coordenadas). Preços ajustados no tempo pelo índice Zillow (ZHVI) do ZIP, limitado a ±15%. Estimativa = mediana (lote: preço × (área/área do comp)<sup>0,3</sup>; casa: US$/sqft × área). <b>Confiança</b> 0–100: subdivisão 75, ≈0,5 mi 65, ≈1 mi 55, ≈3 mi 40, + até 15 pelo número de vendas, − até 25 pela dispersão, − 15 se o anel (fora da subdivisão) divergir mais de 40% do just value ÷ 0,85; alta ≥ 70, média 50–69, baixa < 50. Com confiança ≥ 60 vira o <b>ARV</b>; abaixo disso vale a lógica anterior. Diferença acima de 40% contra just value ÷ 0,85 ou POV aparece em vermelho no painel. <b>Avaliação manual</b> (arquivo data/valuations_manual.json) vence tudo e o teto pesquisado limita o Max Bid. <b>Sem análise local:</b> Construídos: o <i>menor</i> entre o maior valor oficial (Property Appraiser/DOR, avaliação no leilão) e o AVM do PropertyOnion; terrenos: o maior valor oficial. Sem nenhum dos dois, usa a estimativa por comps (marcada). <b>Comps</b>: vendas qualificadas do cadastro DOR (2025–2026) no mesmo ZIP e uso, área ±30–40%; ≥3 vendas → mediana US$/sqft × área (estimativa). <b>Reforma</b>: ver seção 1 (US$/sqft por idade × área, com mínimo, contingência e piscina). <b>Aluguel</b>: PropertyOnion; senão Zillow ZORI (mediana do ZIP).</p>'+
  '<h4>6. Preço esperado e histórico de leilões</h4><p>Resultados públicos dos sites RealAuction ('+fdate(M.rmeta&&M.rmeta.first)+'–'+fdate(M.rmeta&&M.rmeta.last)+'): para cada condado e tipo, mediana de preço pago por terceiros ÷ avaliação do condado (mínimo 5 vendas; senão a mediana estadual). Preço esperado = máx(lance de referência, mediana × avaliação deste imóvel), com faixa P25–P75. <b>Preço provável pela sala (28/10):</b> índice vendido ÷ valor do condado (≥ 3 vendas; senão Flórida) × valor, mostrado na lista e na ficha ao lado do preço esperado; em lote com ≥ 3 comps locais, o <b>maior</b> dos dois decide DISPUTADO (não muda ROI, nota nem lance máx.).</p>'+

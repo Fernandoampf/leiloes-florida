@@ -44,8 +44,8 @@ with sync_playwright() as p:
       return {view:d.view, th, rows:document.querySelectorAll('#dtbl tbody tr').length, nfc:fc.length, hid:hid.length, capOk, plOk, withHist:hid.filter(([r,c])=>/costuma/.test(c)).length,
         np:!!np, npGrey:/julgamento estimado \(PropertyOnion\)/.test(npc)&&/c-mut/.test(npc), poWorse, td:/conferido \d\d\/\d\d/.test(tdc), arrows:ar,
         btn:!!document.querySelector('#bfull'), single:fc.every(r=>!/^<b>US\$/.test(d.bankCell(r)))};})()""")
-    check(dv['view'] == 'dec' and len(dv['th']) == 9 and dv['th'][2] == 'Banco vai até' and dv['th'][3] == 'Dívida / julgamento' and dv['rows'] > 0 and dv['btn'] and dv['hid'] > 50 and dv['capOk'] and dv['plOk'] and dv['withHist'] > 10 and dv['poWorse'] and dv['td'] and dv['single'] and (dv['npGrey'] or not dv['np']),
-          f'visão Decisão padrão (9 colunas, com Dívida / julgamento; banco vai até: público+conferência / oculto até julgamento+juros + histórico do autor / julgamento estimado PO em cinza) {dv}')
+    check(dv['view'] == 'dec' and len(dv['th']) == 10 and dv['th'][2] == 'Banco vai até' and dv['th'][3] == 'Dívida / julgamento' and dv['rows'] > 0 and dv['btn'] and dv['hid'] > 50 and dv['capOk'] and dv['plOk'] and dv['withHist'] > 10 and dv['poWorse'] and dv['td'] and dv['single'] and (dv['npGrey'] or not dv['np']),
+          f'visão Decisão padrão (10 colunas, com Reforma est., com Dívida / julgamento; banco vai até: público+conferência / oculto até julgamento+juros + histórico do autor / julgamento estimado PO em cinza) {dv}')
     pg.click('#tabs [data-v="table"]'); pg.wait_for_timeout(300)
     check(pg.locator('#tbl tbody tr').count() > 0, 'tabela renderizada')
     heads = pg.evaluate("document.querySelector('#tbl thead').textContent")
