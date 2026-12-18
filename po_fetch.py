@@ -134,3 +134,41 @@ def prefetch(jobs, threads=3, log_every=200, budget=None):
     for t in ts: t.join(max(0.0, budget + 60 - (time.time() - t0)))
     if any(t.is_alive() for t in ts) or not q.empty():
         print(f'  prefetch: limite de {budget:.0f}s – {n[0]}/{len(jobs)} feitos; o resto fica para o próximo build', flush=True)
+
+
+_CI = None
+
+def _ci_search(q):
+    """17/12: resultado de busca em cache ignorando maiúsculas/minúsculas do nome do arquivo. Só leitura; usado apenas
+    para recuperar o NOME DO AUTOR (plaintiff_only). Não entra em resolve(), para não trazer os outros dados da PO."""
+    global _CI
+    name = 's_' + re.sub(r'\W', '_', q) + '.json'
+    res, _ = search_cached(q)
+    if res is not None: return res
+    if _CI is None:
+        _CI = {}
+        for d in (os.path.join(CACHE, 'search'), SW_PO):
+            try: names = os.listdir(d)
+            except Exception: continue
+            for f in names:
+                if f.startswith('s_') and f.endswith('.json'): _CI.setdefault(f.lower(), []).append(os.path.join(d, f))
+    got = [jload(p) for p in _CI.get(name.lower(), [])]
+    got = [g for g in got if g is not None]
+    if got and all(json.dumps(g, sort_keys=True) == json.dumps(got[0], sort_keys=True) for g in got): return got[0]
+    return None
+
+def plaintiff_only(street, zips, d_iso, case=None):
+    """-> texto do autor (auction_plaintiffs) da PropertyOnion para o leilão da mesma data, ou None. Só cache, sem rede.
+    Quando os dois números de processo existem, exige que sejam o mesmo processo."""
+    q = street_query(street)
+    if not q: return None
+    pid, slug = match(_ci_search(q), zips)
+    if not pid: return None
+    d = full(pid, slug, fetch=False)
+    if not d: return None
+    same = [a for a in (d.get('auctions') or []) if (a.get('auction_date') or '').startswith(d_iso) and a.get('auction_plaintiffs')]
+    if case:
+        digits = lambda s: re.sub(r'^0+', '', re.sub(r'[^0-9]', '', str(s or '')))
+        same = [a for a in same if not a.get('auction_caseno') or digits(a.get('auction_caseno')) == digits(case)]
+    vals = {str(a.get('auction_plaintiffs')).strip() for a in same}
+    return next(iter(vals)) if len(vals) == 1 else None

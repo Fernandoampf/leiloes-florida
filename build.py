@@ -39,6 +39,8 @@ import clerk_verify
 import geo_risk, radius
 import census_geo
 import parcel_geo
+import geo_locate
+_GLAB = {}
 
 AUC = '/workspace/auc'
 SW = os.path.join(AUC, 'statewide')
@@ -738,10 +740,19 @@ def geofill(out, args, today):
                 break
         if lat is None and co_no:
             ll = parcel_geo.get(co_no, gids)
-            if ll: (lat, lon), src = ll, 'FDOR (centro da parcela, pelo nº)'
+            if ll:
+                (lat, lon), src = ll, 'FDOR (centro da parcela, pelo nº)'
+                for _p in gids:      # rótulo específico (ex.: ponto do prédio do condomínio) quando o acerto veio de geo_locate
+                    if parcel_geo.get(co_no, [_p]) == ll and (str(co_no), parcel_geo.clean(_p).upper()) in _GLAB:
+                        src = _GLAB[(str(co_no), parcel_geo.clean(_p).upper())]; break
         if lat is None: continue
         r['lat'], r['lon'], r['gsrc'] = lat, lon, src
-        r['dist'] = round(hav(ORLANDO, (lat, lon))); r.pop('dap', None)
+        _gx_hit = any(parcel_geo.get(co_no, [_p]) == (lat, lon) for _p in (r.get('_gxids') or []))
+        r.pop('_gxids', None)
+        if _gx_hit:
+            pass    # 17/12: coordenada nova (geo_locate) só para mapa/satélite; dist/dap ficam como antes (distância entra na nota)
+        else:
+            r['dist'] = round(hav(ORLANDO, (lat, lon))); r.pop('dap', None)
         st['filled'] += 1
     st['semCoord'] = sum(1 for r in out if r.get('lat') is None)
     print('coordenadas (Censo lote + FDOR centro da parcela):', json.dumps(st), flush=True)
@@ -1245,14 +1256,34 @@ def build_items(args):
             cg = census_geo.get(st0, (nf or {}).get('city') or x.get('city') or '', zip5, fetch=args.fetch)
             if cg and cg.get('lat') and 24 < cg['lat'] < 31.2: lat, lon = cg['lat'], cg['lon']; gsrc = 'Censo EUA (endereço, aproximado)'
         gneed = None
+        _gxids = []
+        _gx_early = False
         if lat is None:
             # 17/11: sem ponto PO, sem polígono FLWMI e sem Censo -> centro da parcela pelo nº (FDOR Cadastral Centroids).
             # Usa o PARCEL_ID do rol DOR (formato com traços, que a FLWMI/npid não casavam) e o nº da lista.
             gids = [v for v in [(nf or {}).get('pid'), x.get('parcel')] + pid_variants(x.get('parcel')) if v and re.search(r'\d{4}', str(v))]
-            ll = parcel_geo.get(co_no, gids) if co_no else None
-            if ll: lat, lon = ll; gsrc = 'FDOR (centro da parcela, pelo nº)'
-            else: gneed = (co_no, gids, st0 if re.match(r'\s*[1-9]', st0 or '') else None, (nf or {}).get('city') or x.get('city') or '', zip5)
-        if lat and lon:
+            # 17/12: outros formatos oficiais do mesmo nº de parcela / parcela única do rol DOR pelo endereço (geo_locate)
+            try:
+                _gx = geo_locate.candidates(cs, x.get('parcel'), (nf or {}).get('addr') or st0 or x.get('addr'), zip5)
+            except Exception: _gx = []
+            _gxids = []
+            for _p, _lab in _gx:
+                if _p not in gids: _gxids.append(_p); _GLAB[(str(co_no), parcel_geo.clean(_p).upper())] = _lab
+            _gids_old = [v for v in gids if '*' not in str(v)]      # ids com '*' (Brevard) só passaram a ser achados com a correção de 17/12
+            ll = parcel_geo.get(co_no, _gids_old) if co_no else None
+            if not ll and co_no and len(_gids_old) < len(gids):
+                # 17/12: candidato extra (geo_locate) já em cache -> coordenada nova só para mapa/satélite; dist/dap ficam como antes
+                ll = parcel_geo.get(co_no, [v for v in gids if '*' in str(v)])
+                if ll: _gx_early = True
+            if ll:
+                lat, lon = ll; gsrc = 'FDOR (centro da parcela, pelo nº)'
+                for _p in gids:
+                    if parcel_geo.get(co_no, [_p]) == ll and (str(co_no), parcel_geo.clean(_p).upper()) in _GLAB:
+                        gsrc = _GLAB[(str(co_no), parcel_geo.clean(_p).upper())]; break
+            else: gneed = (co_no, gids + _gxids, st0 if re.match(r'\s*[1-9]', st0 or '') else None, (nf or {}).get('city') or x.get('city') or '', zip5)
+        if lat and lon and _gx_early:
+            cc = COUNTY_LL.get(cs); dist = hav(ORLANDO, cc) if cc else None; dapprox = True
+        elif lat and lon:
             dist = hav(ORLANDO, (lat, lon)); dapprox = False
         else:
             cc = COUNTY_LL.get(cs); dist = hav(ORLANDO, cc) if cc else None; dapprox = True
@@ -1619,6 +1650,7 @@ def build_items(args):
         rec.setdefault('fl', []); rec.setdefault('links', {})
         if nf and nf.get('pid') and rec.get('ty') in ('Lote', 'Terreno'): rec['_pid'] = nf['pid']
         if gneed: rec['_gneed'] = gneed
+        if gneed and _gxids: rec['_gxids'] = list(_gxids)
         # ---- P57a / P57b / P38 (17/12): selos informativos (EXIBIÇÃO APENAS — não alteram conta, nota nem veredito)
         _rfl = list(rec.get('fl') or [])
         if rec.get('val') and rec.get('jv') and rec['jv'] > 0:
@@ -1734,6 +1766,28 @@ def build_items(args):
             areas.append([('Subdivisão' if kind == 's' else 'ZIP'), nm.title() if kind == 's' else nm, county_name(c), v[0], v[1], [[a, b] for a, b in v[2][:3]], dist, ap])
     areas.sort(key=lambda a: (-a[3], -a[4]))
     build_items._bld = dict(top=sorted(([n, v[0], sorted(v[1])] for n, v in btop.items()), key=lambda t: -t[1])[:40], areas=areas[:400])
+    # 17/12 (LEI-14): FC sem autor -> só o NOME do autor da PropertyOnion (cache, busca sem diferenciar maiúsculas),
+    # depois de todos os cálculos e selos. Não traz pk, hoaPl, ônus, fotos nem outros dados da PO.
+    _pl_fill = 0
+    for r in out:
+        if r.get('t') != 'FC' or r.get('plaint'): continue
+        head = str(r.get('addr') or '').split(',')[0].strip()
+        cands = [head]
+        city = str(r.get('city') or '').strip()
+        if city and head.upper().endswith(' ' + city.upper()): cands.append(head[:-(len(city) + 1)].strip())
+        got = None
+        for c in cands:
+            if not re.match(r'\s*\d', c): continue
+            try: got = po_fetch.plaintiff_only(c, [r['zip']] if r.get('zip') else [], r.get('date') or '', r.get('case'))
+            except Exception: got = None
+            if got: break
+        if got:
+            try:
+                v = ast.literal_eval(got) if got.strip().startswith('[') else [got]
+                got = ', '.join(str(i).strip() for i in v if str(i).strip())
+            except Exception: got = got.strip()
+            if got: r['plaint'] = got; _pl_fill += 1
+    print('autor preenchido só com o nome (PropertyOnion, cache):', _pl_fill, flush=True)
     po_st = getattr(collect_items, '_po_stats', {}) or {}
     stats = dict(total=len(items), kept=len(out), nal=sum(1 for r in out if r.get('nalm')), po=sum(1 for r in out if r.get('hasPO')),
                  poExport=po_st, pov=sum(1 for r in out if r.get('pov')), povArv=sum(1 for r in out if r.get('povAsArv')),

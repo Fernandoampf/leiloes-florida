@@ -22,7 +22,7 @@ def save():
         os.makedirs(os.path.dirname(CACHE), exist_ok=True)
         tmp = CACHE + '.tmp'; json.dump(_db, open(tmp, 'w')); os.replace(tmp, CACHE)
 
-def clean(pid): return re.sub(r"[^0-9A-Za-z\-\. ]", '', str(pid or '')).strip()
+def clean(pid): return re.sub(r"[^0-9A-Za-z\-\. *]", '', str(pid or '')).strip()   # 17/12: '*' faz parte do PARCEL_ID de Brevard no FDOR (ex.: '24 3536-52-*-13')
 
 def k(co_no, pid): return f'{int(co_no)}|{clean(pid).upper()}'
 
@@ -81,7 +81,9 @@ def fetch(jobs, budget=240, chunk=25, threads=3, log=print):
                 g = f.get('geometry') or {}; a = f['attributes']
                 if g.get('y') is None or int(a.get('CO_NO') or 0) != co_no: continue
                 v = clean(a.get('PARCEL_ID')).upper()
-                if v: hit[v] = (round(g['y'], 6), round(g['x'], 6))
+                if v:
+                    hit[v] = (round(g['y'], 6), round(g['x'], 6))
+                    if '*' in v: hit.setdefault(v.replace('*', ''), (round(g['y'], 6), round(g['x'], 6)))   # consultas antigas sem '*'
             with lock:
                 for p in part:
                     ll = hit.get(p.upper())
