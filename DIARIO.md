@@ -774,3 +774,11 @@ Aprovado pelo Fernando após a checagem Pasco/Trinity (TD1519549, 27,9 ac, junk+
   · aviso no DIARIO quando uma rotina falhar (sem saldo, bloqueio, erro), no mesmo dia.
   **Continua precisando da marca "aprovada pelo Fernando":** mudar a CONTA (teto, degraus 17/15/13, obra, custos, revenda como fórmula), a NOTA, o VEREDITO e o filtro que tira item da lista.
   Por essa regra, ficam aprovados agora: o **pedido de horizonte de 08/12** (listas até pelo menos 45 dias), as **PROPOSTAS 36, 37, 38, 39 e 40** (dados) e as **51–58** de hoje. Fazer na próxima rodada e responder aqui item por item.
+- 17/12 21:34 ET · Claude · (este commit) · **VARREDURA SEMANAL COMPLETA (ordem do Fernando)** · ele, no chat (17/12): "Ele tem que fazer uma checagem uma vez por semana, mais ou menos, para atualizar, ver se algum leilão entrou, se saiu. Ele tem que passar em todos os condados de novo, colocando. Não posso perder nada." · É dado: vale pela autorização permanente de hoje (21:34), sem esperar marca.
+  **Toda semana, no domingo (pronto antes das 6h ET de segunda, quando a equipe faz a varredura da semana):**
+  1. Passar em **todos os 67 condados da Flórida**, um por um, e não só nos que já estão no painel: RealForeclose e RealTaxDeed, Bid4Assets (ex.: Citrus desde 08/2026), site próprio do clerk e listas presenciais (Lake, Osceola, Hernando, Sumter…). Condado que trocou de site entra pelo site novo.
+  2. Ler **todas as datas de leilão dos próximos 45 dias** em cada condado.
+  3. **Acrescentar** o que entrou (casa, lote, condo, FC e TD) com os dados completos; **tirar** o que saiu (cancelado, redimido, vendido); **atualizar** o que mudou (data remarcada, julgamento, lance do autor, autor).
+  4. Escrever no DIARIO uma tabela por condado: datas lidas · itens no calendário oficial · itens no painel · entraram · saíram · mudaram. **Condado que não deu para ler** (site fora do ar, bloqueio, captcha, PDF) vai numa lista própria com o motivo, e é tentado de novo na segunda; nenhum condado pode ficar 2 semanas sem leitura.
+  5. Se a rodada falhar (sem saldo, erro), avisar no DIARIO no mesmo dia e rodar assim que puder.
+  O refresh diário continua como está; a varredura semanal é a conferência completa por cima dele.
