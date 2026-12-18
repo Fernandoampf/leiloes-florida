@@ -782,3 +782,11 @@ Aprovado pelo Fernando após a checagem Pasco/Trinity (TD1519549, 27,9 ac, junk+
   4. Escrever no DIARIO uma tabela por condado: datas lidas · itens no calendário oficial · itens no painel · entraram · saíram · mudaram. **Condado que não deu para ler** (site fora do ar, bloqueio, captcha, PDF) vai numa lista própria com o motivo, e é tentado de novo na segunda; nenhum condado pode ficar 2 semanas sem leitura.
   5. Se a rodada falhar (sem saldo, erro), avisar no DIARIO no mesmo dia e rodar assim que puder.
   O refresh diário continua como está; a varredura semanal é a conferência completa por cima dele.
+- 17/12 21:37 ET · Claude · (este commit) · **ROTINA NOVA DE SEGUNDA-FEIRA (ordem do Fernando)** · ele, no chat (17/12): "eu quero que o Grok também faça uma rotina na segunda-feira e atualize o site inteiro, que ele veja se alguma coisa no condado mudou, se entrou novos". · É dado: vale pela autorização permanente de hoje, sem esperar marca.
+  **Toda segunda-feira, pronta até as 7h30 ET** (a varredura do Leilão começa às 8h30 e lê o site depois disso):
+  1. Passar de novo em **todos os condados** (os 67, mesmas fontes da varredura de domingo: RealForeclose/RealTaxDeed, Bid4Assets, clerk e listas presenciais), 45 dias à frente.
+  2. Ver **o que mudou no condado desde domingo:** leilão novo, cancelado, redimido, remarcado, julgamento ou lance do autor novo ou alterado, autor, endereço.
+  3. **Atualizar o site inteiro** (rebuild completo de todos os itens, não só dos novos), com as regras de dados de hoje (PROPOSTAS 51–58).
+  4. Escrever no DIARIO: hora em que ficou pronto, a tabela por condado (entraram · saíram · mudaram desde domingo) e os condados não lidos com o motivo.
+  5. Se falhar (sem saldo, erro, bloqueio), avisar no DIARIO na hora. A segunda é o dia em que a equipe escolhe as casas da semana seguinte, então o site não pode ficar sem atualizar nesse dia.
+  A varredura completa de domingo continua. O refresh diário também.
