@@ -60,10 +60,10 @@ P = dict(
                             # without it lots showed 2–3 months of holding and annualized returns of 500%+
     ev=2500,                # eviction / cash-for-keys (US$) when occupied/tenant likely
     evm=2,                  # extra months when eviction likely (out/2026: FL writ of possession + cash-for-keys ≈ 1–3 months)
-    # out/2026 (Fernando): blind auction buys – no interior inspection – so rehab, contingency and holding are conservative
-    rhb20=5, rhb15=10, rhb05=30, rhb95=35, rhbOld=48,   # rehab US$/sqft by year built (2020+, 2015-19, 2005-14, 1995-2004, older)
-    rhbMin=15000, rhbUnk=35000, rhbSqft=1500, rhbPool=5000, # minimum, unknown year, assumed sqft when unknown, pool
-    cont=20,                # rehab contingency (% of rehab) – 20% because nobody sees the inside before bidding
+    # PROPOSTA 47 (aprovada 15/12 — OBRA v3, decisão Fernando 13/12): faixas fixas por idade + telhado (<2008) + >2500 sqft + piscina; cont=0
+    rhb20=8000, rhb15=12000, rhb05=18000, rhb95=22000, rhb80=30000, rhbOld=40000,
+    rhbMin=0, rhbUnk=25000, rhbSqft=1500, rhbSq25=5000, rhbPool=5000,
+    cont=0,                 # OBRA v3: contingência 0 (margem nos degraus 17/15/13 e estresse −10%)
     months=7,               # holding months (built): certificate of title + rehab + listing + closing
     monthsLot=3,            # holding months (land)
     usedom=0,               # 1 = exit time from Redfin ZIP days on market instead of fixed months
@@ -91,7 +91,7 @@ P = dict(
     ret15=15.0, ret13=13.0,
     fedm=2,                 # 01/12 (item 2): EUA/HUD réu -> +2 meses de posse (pedir renúncia ao HUD; Fernando: "somar 2–3 meses")
     # 01/12 (item 12): casa antes de 2000 entra na conta (sem PASSAR automático da P18) com custo extra – PREMISSAS A CONFIRMAR:
-    roofOld=15000,          #   telhado novo (US$) em casa construída antes de 2000 (além da obra por idade rhbOld/rhb95)
+    roofOld=15000,          #   PROPOSTA 47 (OBRA v3): +US$ 15k telhado se casa < 2008 sem licença de telhado nos últimos 15 anos
     hinsOld=1.0,            #   seguro +1,0 ponto %/ano do valor (2,0% -> 3,0%) em casa antes de 2000
     bkPct=60,               # 01/12 (item 14): julgamento < este % do valor -> sinal "conferir na véspera (risco de falência)"
     minN=5,                 # 01/12 (itens 9/10): amostra mínima de resultados reais para mostrar frase por autor/condado
@@ -103,10 +103,12 @@ P = dict(
     rebuild=175, depr=1.0,  # replacement cost: US$/sqft, depreciation %/year of age (max 60%)
     refi=7.0, ltv=75, tax=1.8, ins=1.5, vac=10, mgmt=8,   # BRRRR
 )
-# BidToFlip-style age-tiered rehab (flat US$), used when there is no better estimate; +pool
-REHAB_TIERS = [(2020, 8000), (2015, 12000), (2005, 20000), (1995, 30000), (0, 40000)]
+# PROPOSTA 47 (OBRA v3 — decisão Fernando 13/12, aprovada 15/12): faixas fixas + telhado (<2008) + >2500 sqft + piscina
+REHAB_TIERS = [(2020, 8000), (2015, 12000), (2005, 18000), (1995, 22000), (1980, 30000), (0, 40000)]
 REHAB_UNKNOWN = 25000
 REHAB_POOL = 5000
+REHAB_SQ25 = 5000
+REHAB_ROOF = 15000
 
 AVOID = {
     '15531 CITRUS HARVEST': 'Revisão anterior: lance/julgamento ~US$193k e risco de hipoteca sênior.',
@@ -257,14 +259,16 @@ def type_fallback(it, po, sqft, acres):
     if re.search(r'#|\bUNIT\b|\bAPT\b', it['raw'].get('addr', '').upper()): return 'Condo'
     return 'Outro'
 
-def rehab_for(ty, yr, pool, units):
+def rehab_for(ty, yr, pool, units, sqft=None, roof_ok=False):
     if ty in ('Lote', 'Terreno'): return 0, 'terreno – sem obra (limpeza/levantamento topográfico não incluídos)'
     base = next(v for y, v in REHAB_TIERS if yr and yr >= y) if yr else REHAB_UNKNOWN
-    why = (f'faixa por idade (constr. {yr})' if yr else 'ano desconhecido') + f': US${base:,}'
+    why = (f'OBRA v3 (constr. {yr})' if yr else 'OBRA v3 (ano desconhecido)') + f': US${base:,}'
     mult = 1
     if ty == 'Multifamily' and units and units > 1: mult = min(int(units), 4); why += f' × {mult} unid.'
     if ty == 'Comercial': why += ' (comercial: estimativa fraca – vistoriar)'
     est = base * mult
+    if yr and yr < 2008 and not roof_ok: est += REHAB_ROOF; why += f' + telhado (<2008) US${REHAB_ROOF:,}'
+    if sqft and sqft > 2500: est += REHAB_SQ25; why += f' + >2.500 pé² US${REHAB_SQ25:,}'
     if pool: est += REHAB_POOL; why += f' + piscina US${REHAB_POOL:,}'
     return est, why
 
@@ -272,11 +276,12 @@ def use_group(uc):
     return {'001': 'sfr', '004': 'condo', '005': 'condo', '002': 'mob', '003': 'multi', '008': 'multi', '000': 'land'}.get(uc, 'other' if uc else None)
 
 def comps_for(sales_by_zip, zp, uc, sqft, yr, lsq, addr_norm, ty):
-    """comparable qualified sales (DOR NAL) in the same ZIP + use group; estimate is clearly labelled."""
+    """comparable qualified sales (DOR NAL) in the same ZIP + use group; PROPOSTA 46: townhouse só com townhouse, ano ±10, P25 se <5."""
     g = use_group(uc) if uc else {'Casa': 'sfr', 'Townhouse': 'sfr', 'Condo': 'condo', 'Mobile': 'mob', 'Multifamily': 'multi', 'Lote': 'land', 'Terreno': 'land'}.get(ty)
     if not zp or not g or g == 'other': return None
     rows = [s for s in sales_by_zip.get(zp, []) if use_group(s[1]) == g and nal.nstreet(s[8]) != addr_norm]
     land = g == 'land'
+    drop_type = 0
     if land:
         rows = [s for s in rows if (s[10] == 'V') and s[7]]
         if lsq: rows = [s for s in rows if 0.4 * lsq <= s[7] <= 2.5 * lsq]
@@ -284,19 +289,34 @@ def comps_for(sales_by_zip, zp, uc, sqft, yr, lsq, addr_norm, ty):
     else:
         rows = [s for s in rows if s[5] and s[5] > 300 and s[10] != 'V']
         if sqft: rows = [s for s in rows if 0.7 * sqft <= s[5] <= 1.4 * sqft]
-        if yr: rows = [s for s in rows if not s[6] or abs(s[6] - yr) <= 20]
+        if yr: rows = [s for s in rows if not s[6] or abs(s[6] - yr) <= 10]   # PROPOSTA 46(c): ano ±10
+        if g == 'sfr':
+            subj_th = local_comps.is_townhouse('', '', lsq, ty)
+            kept = []
+            for s in rows:
+                s_th = local_comps.is_townhouse('', '', s[7])
+                if s_th != subj_th: drop_type += 1
+                else: kept.append(s)
+            rows = kept
         rows.sort(key=lambda s: (abs((s[5] or 0) - (sqft or s[5] or 0)) / 100 + (abs((s[6] or yr or 0) - (yr or s[6] or 0)) / 10), -(s[3] * 12 + (s[4] or 0))))
     sel = rows[:8]
     if not sel: return None
-    out = dict(n=len(rows), g=g, l=[[s[8].title(), s[2], f'{s[3]}-{(s[4] or 0):02d}', s[5], s[6], s[7]] for s in sel])
+    cons = (not land) and len(sel) < 5
+    out = dict(n=len(rows), g=('townhouse' if (g == 'sfr' and local_comps.is_townhouse('', '', lsq, ty)) else g),
+               cons=cons or None, dropType=drop_type or None,
+               l=[[s[8].title(), s[2], f'{s[3]}-{(s[4] or 0):02d}', s[5], s[6], s[7]] for s in sel])
     if len(sel) >= 3:
         if land:
             pps = [s[2] / s[7] for s in sel if s[7]]
             out['ppsf'] = statistics.median(pps); out['est'] = round(out['ppsf'] * lsq) if lsq else round(statistics.median([s[2] for s in sel]))
         else:
-            pps = [s[2] / s[5] for s in sel]
-            out['ppsf'] = statistics.median(pps)
-            out['est'] = round(out['ppsf'] * sqft) if sqft else round(statistics.median([s[2] for s in sel]))
+            pps = sorted(s[2] / s[5] for s in sel)
+            q25 = pps[min(len(pps) - 1, int(0.25 * (len(pps) - 1) + 0.5))]
+            out['ppsf'] = q25 if cons else statistics.median(pps)
+            if sqft: out['est'] = round(out['ppsf'] * sqft)
+            else:
+                ps_ = sorted(s[2] for s in sel)
+                out['est'] = round(ps_[min(len(ps_) - 1, int(0.25 * (len(ps_) - 1) + 0.5))]) if cons else round(statistics.median(ps_))
     return out
 
 # ----------------------------------------------------------------------------- auction results (RealAuction past dates)
@@ -366,7 +386,7 @@ def load_cases_manual():
 # PROPOSTA 13 (16/11, aprovada): processo aberto também DENTRO do git, só campos sem nome de pessoa – o Claude destrava com commit
 CASES_GIT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data', 'cases_open.json')
 CASES_GIT_KEYS = ('opened', 'firstMortgage', 'fed', 'hoa', 'fjAmount', 'fjDate', 'cancelMotion', 'bankruptcy', 'rejected', 'titleOk',
-                  'firstMtgAmt', 'firstMtgAmtDate', 'firstMtgAmtSrc', 'fedDays')   # 01/12 (Fernando item 1): saldo da 1ª hipoteca que sobrevive, lido no processo
+                  'firstMtgAmt', 'firstMtgAmtDate', 'firstMtgAmtSrc', 'fedDays', 'problem', 'checkFirstMtg')   # 01/12 (Fernando item 1): saldo da 1ª hipoteca que sobrevive, lido no processo
 
 def zw_contaminated(zv, mz, prices):
     """01/12 (item 11): motivo do Zestimate contaminado ou None. Fontes: campo manual zillowListed/zillowNote (Auction.com,
@@ -1019,6 +1039,8 @@ def build_items(args):
         # comps (DOR qualified sales)
         zip5 = str(P0.get('situsZIP5') or '') or (nf or {}).get('zip') or (zips_of(x) or [''])[-1] or None
         lsq = (nf or {}).get('lsq') or (acres * 43560 if acres else None)
+        if ty == 'Casa' and uc == '001' and local_comps.is_townhouse((nf or {}).get('sub') or '', legal, lsq):
+            ty = 'Townhouse'
         cp = comps_for(sales_by_zip, zip5, uc, sqft, int(yr) if yr else None, lsq, nal.nstreet((nf or {}).get('addr') or street_of(x)), ty) if zip5 else None
         cest = cp.get('est') if cp else None
         def _usd(v):
@@ -1069,7 +1091,7 @@ def build_items(args):
         # ---- local comps (same subdivision -> ~0.5/1/3 mi rings): primary ARV when confidence is good
         lce = None
         if nf and nf.get('pid') and lcd.get(cs):
-            lce = local_comps.estimate(lcd[cs], nal.npid(nf['pid']), lambda z: (mk.get(z) or {}).get('zh'), today)
+            lce = local_comps.estimate(lcd[cs], nal.npid(nf['pid']), lambda z: (mk.get(z) or {}).get('zh'), today, ty_hint=ty)
             if lce and lce.get('lvl') and ((lce.get('g') == 'land') != land or ty == 'Comercial'): lce = dict(ctx=lce.get('ctx'), n=0, lvl=None, why='tipo diferente do DOR')
         if lce and lce.get('lvl'):
             if jv: lce['gapJv'] = round(lce['est'] / (jv / 0.85) - 1, 2)
@@ -1082,8 +1104,10 @@ def build_items(args):
                 lce['cp0'] = cp; lce['vsrc0'] = vsrc
                 lce['prev'] = round(val) if val else None; lce['prevSrc'] = vsrc; lce['used'] = True
                 val = lce['est']; pov_as_arv = False
-                vsrc = (f"comps locais — {lce['lvlTxt']}: mediana de {lce['n']} vendas qualificadas (últimos 18 meses, ajustadas no tempo) = {_usd(val)}; "
-                        f"confiança {lce['conf']}/100 ({lce['confTxt']})")
+                _stat = "P25 (revenda conservadora, <5 comps)" if lce.get('cons') else "mediana"
+                _dt = f"; {lce['dropType']} comps descartados por tipo" if lce.get('dropType') else ""
+                vsrc = (f"comps locais — {lce['lvlTxt']}: {_stat} de {lce['n']} vendas qualificadas (últimos 18 meses, mesmo tipo, ano ±10, ajustadas no tempo) = {_usd(val)}; "
+                        f"confiança {lce['conf']}/100 ({lce['confTxt']}){_dt}")
                 sz = [c[3] for c in lce['comps'] if c[3]]
                 cp = dict(n=lce['n'], est=lce['est'], g=lce['g'], local=lce['lvlTxt'],
                           ppsf=statistics.median([c[6] / c[3] for c in lce['comps'] if c[3]]) if sz else None,
@@ -1126,7 +1150,7 @@ def build_items(args):
             mz = manual.get((cs, nal.npid(x.get('parcel') or ''))) or {}
             if num(mz.get('zillow')): zw = dict(v=round(num(mz['zillow'])), d=mz.get('zillowDate'), by=mz.get('zillowBy'), ok=(True if mz.get('zillowOk') is True else None))   # PROPOSTA 19: zillowOk = Fernando confirmou o Zillow
             if nf and nf.get('pid') and lcd.get(cs):
-                try: nsal = local_comps.nearby_sales(lcd[cs], nal.npid(nf['pid']), today)
+                try: nsal = local_comps.nearby_sales(lcd[cs], nal.npid(nf['pid']), today, ty_hint=ty)
                 except Exception: nsal = None
             # 01/12 (Fernando, item 11 / PROPOSTA 30): Zestimate de casa anunciada em plataforma de leilão (Auction.com/Xome/Federa)
             # gruda no preço anunciado/lance -> 'Zestimate contaminado': não vira ARV; usa as vendas fechadas qualificadas (DOR cód. 01)
@@ -1147,8 +1171,10 @@ def build_items(args):
                 vsrc = f"Zillow (Zestimate) {_usd(zw['v'])} em {zw['d'] or 'data não informada'} — campo manual; ARV = Zillow (regra do Fernando, 16/11)"
             elif nsal and nsal.get('n', 0) >= 3 and nsal.get('size'):  # sem pé² do imóvel não dá para comparar ±20% -> fraca
                 val, arv_src = nsal['med'], 'vendas'
-                vsrc = (f"vendas fechadas vizinhas — {nsal['txt']}: mediana de {nsal['n']} vendas de 12 meses (desde {nsal['win']}), "
-                        f"pé² ±20% = {_usd(val)} (faixa {_usd(nsal['lo'])}–{_usd(nsal['hi'])})")
+                _stat = "P25 (revenda conservadora, <5 comps)" if nsal.get('cons') else "mediana"
+                _dt = f" · {nsal['dropType']} comps descartados por tipo" if nsal.get('dropType') else ""
+                vsrc = (f"vendas fechadas vizinhas — {nsal['txt']}: {_stat} de {nsal['n']} vendas de 12 meses (desde {nsal['win']}), "
+                        f"mesmo tipo, ano ±10, pé² ±20% = {_usd(val)} (faixa {_usd(nsal['lo'])}–{_usd(nsal['hi'])}){_dt}")
             elif val:
                 arv_src = 'fraca'
                 vsrc = f"{vsrc} · ESTIMATIVA FRACA: sem Zillow e sem 3 vendas vizinhas de 12 meses (±20% pé²) – nunca FLIP"
@@ -1167,7 +1193,9 @@ def build_items(args):
             notes.append(f"Julgamento/lance obtido no RealAuction ({it['bid_fill'].get('how')}).")
         pool = bool(dictval(P0.get('poolCode')))
         units = (nf or {}).get('nu') or num(P0.get('sumResidentialUnits'))
-        repairs, rwhy = rehab_for(ty, int(yr) if yr else None, pool, units)
+        _man0 = manual.get((cs, nal.npid(x.get('parcel') or ''))) or {}
+        _roof_ok = bool(_man0.get('roofOk') or (_man0.get('roofYr') and int(_man0['roofYr']) >= int(today[:4]) - 15))
+        repairs, rwhy = rehab_for(ty, int(yr) if yr else None, pool, units, sqft=sqft, roof_ok=_roof_ok)
         # ---- location
         lat, lon = num(P0.get('situsLatitude')), P0.get('situsLongitude')
         try: lon = float(lon) if lon is not None else None
@@ -1398,6 +1426,9 @@ def build_items(args):
             if cf and cf.get('opened'):
                 if num(cf.get('fjAmount')): fj_po = None
                 if cf.get('fjDate'): fjd = cf['fjDate']
+            elif cf and (cf.get('problem') or cf.get('checkFirstMtg')):
+                cf = {k: cf[k] for k in ('problem', 'checkFirstMtg') if cf.get(k)}
+                cf_why = CLERK_BLOCK.get(cs, 'clerk não sondado – abrir à mão')
             else:
                 cf = None; cf_why = CLERK_BLOCK.get(cs, 'clerk não sondado – abrir à mão')
             dtxt = defend + ' ' + str((x.get('inperson') or {}).get('defendant') or '')
@@ -1421,12 +1452,15 @@ def build_items(args):
         kk = 'L' if land else 'B'
         st_c = ares.get(cs + '|' + src + '|' + kk) if src in ('TD', 'FC') else None
         st_s = ares.get('*|' + src + '|' + kk) if src in ('TD', 'FC') else None
-        rs = st_c if (st_c and st_c.get('nrav', 0) >= 10) else (st_s if (st_s and st_s.get('nrav', 0) >= 10) else None)
+        # PROPOSTA 49(a) (aprovada 15/12): TD de casa usa histórico do próprio condado com ≥ 5 resultados; < 5 marca lowHist ("pouco histórico")
+        min_c = 5 if (src == 'TD' and not land) else 10
+        rs = st_c if (st_c and st_c.get('nrav', 0) >= min_c) else (st_s if (st_s and st_s.get('nrav', 0) >= 10) else None)
         st_cc = ares.get(cs + '|' + src) if src in ('TD', 'FC') else None
         xpweak = not (st_cc and st_cc.get('nrav', 0) >= 5)
+        td_low_hist = bool(src == 'TD' and not land and not (st_c and st_c.get('nrav', 0) >= 5))
         xp = None
         if rs and rs.get('rav_med') and av:
-            xp = dict(v=round(max(ref or 0, rs['rav_med'] * av)), va=round(rs['rav_med'] * av), r=rs['rav_med'], n=rs['nrav'], lvl='condado' if rs is st_c else 'estado', weak=xpweak, kk=kk,
+            xp = dict(v=round(max(ref or 0, rs['rav_med'] * av)), va=round(rs['rav_med'] * av), r=rs['rav_med'], n=rs['nrav'], lvl='condado' if rs is st_c else 'estado', weak=xpweak, lowHist=td_low_hist or None, kk=kk,
                       lo=round(max(ref or 0, (rs.get('rav_p25') or rs['rav_med']) * av)), hi=round(max(ref or 0, (rs.get('rav_p75') or rs['rav_med']) * av)))
         # foreclosures: 3rd parties often win BELOW the judgment (the bank accepts less) -> sold/judgment ratio
         rj = None
@@ -1446,7 +1480,7 @@ def build_items(args):
         seen[key] = first
         rec = dict(
             id=key, t=src, ty=ty, tsrc=tsrc, uc=uc, ucd=DOR_DESC.get(uc) if uc else None, co=county_name(cs), cs=cs,
-            date=d_iso, time=et_time(c) if c else x.get('time'), addr=addr, owner=owner or None, case=x.get('case'), parcel=x.get('parcel'),
+            date=d_iso, time=et_time(c) if c else (x.get('time') or (x.get('inperson') or {}).get('time')), addr=addr, owner=owner or None, case=x.get('case'), parcel=x.get('parcel'),
             ref=ref, av=av, mkt=mkt or ocpa_mkt or lake_mv, jv=jv, avm=avm, avmLo=num(P0.get('vlowValue')), avmHi=num(P0.get('vhighValue')),
             rent=rent, rsrc=rsrc, val=round(val) if val else None, vsrc=vsrc,
             pov=round(pov) if pov else None, povConf=int(pov_conf) if pov_conf else None,
@@ -1486,9 +1520,11 @@ def build_items(args):
             if raw_yr and raw_yr > 1800: why.append(f'ano de construção informado: {int(raw_yr)}')
             if raw_sqft and raw_sqft > 200: why.append(f'área construída informada: {int(raw_sqft)} sqft')
             if re.search(r'\b(HOMES?|BUILDERS?|CONSTRUCTION|CONTRACTING|HOMEBUILDERS?)\b', (owner or '').upper()): why.append(f'dono é construtora: {owner}')
+            _ctext = ' '.join(str(v or '') for v in (x.get('desc'), P0.get('propertyDescription'), (poe or {}).get('prop_type'), (poe or {}).get('notes')))
+            if re.search(r'under\s+construction|em\s+constru|new\s+construction', _ctext, re.I): why.append('anúncio/descrição indica imóvel em construção')
             if why:
                 rec['tconf'] = [f"DOR: código de uso {uc or '—'} ({DOR_DESC.get(uc, 'terreno') if uc else 'terreno'}) → classificado como {ty}"] + why
-                rec['fl'] = list(rec.get('fl') or []) + ['tconf']
+                rec['fl'] = list(rec.get('fl') or []) + ['tconf', 'ucstr']
                 if lce and lce.get('used'):      # lot-only comps are not reliable when there may be a house on it
                     rec['val'] = lce.get('prev'); rec['vsrc'] = lce.get('vsrc0'); rec['comps'] = lce.get('cp0')
                     lce['used'] = False; lce['why'] = 'conflito de tipo: comps de lote não usados'

@@ -88,18 +88,42 @@ def collect():
     return out
 
 def closed_cases():
-    """(case, ISO date) of RealAuction items no longer pending (area C: canceled, redeemed, sold) in the scanned
-    preview lists – used to keep stale PropertyOnion export rows from re-adding them as PO-only items."""
+    """(case_or_aid, ISO date) of RealAuction items no longer pending (area C: canceled, redeemed, sold) in the scanned
+    preview lists – used to keep stale PropertyOnion export rows from re-adding them as PO-only items.
+    PROPOSTA 44 (17/12, aprovada): em Orange (myorangeclerk), o preview vem só com AID (sem Case #) → casa também pelo AID
+    e resolve o nº do processo via fc_all.json / results_history.json."""
     out = set()
+    cxl_aids = {}   # (county, aid) -> set of iso dates
     for sub in ('td', 'fc'):
         for f in glob.glob(os.path.join(SW, sub, '*.json')):
-            date = os.path.basename(f)[:-5].rsplit('_', 1)[1]          # MM-DD-YYYY
+            base = os.path.basename(f)[:-5]
+            co, date = base.rsplit('_', 1)          # county, MM-DD-YYYY
             iso = date[6:] + '-' + date[:2] + '-' + date[3:5]
             try: rows = json.load(open(f))
             except Exception: continue
             for r in rows:
-                if r.get('area') == 'C' and r.get('Case #'):
-                    out.add((re.sub(r'\s*\(\d+\)\s*$', '', r['Case #']).strip(), iso))
+                if r.get('area') == 'C':
+                    if r.get('Case #'):
+                        out.add((re.sub(r'\s*\(\d+\)\s*$', '', r['Case #']).strip(), iso))
+                    if r.get('AID'):
+                        aid = str(r['AID']).strip()
+                        out.add(('AID:' + aid, iso))
+                        cxl_aids.setdefault(aid, set()).add(iso)
+    # resolve canceled Orange (and any other) AIDs to Case # via fc_all.json and results_history.json
+    if cxl_aids:
+        for fn in ('fc_all.json', 'results_history.json'):
+            p = os.path.join(SW, fn)
+            if not os.path.exists(p): continue
+            try: data = json.load(open(p))
+            except Exception: continue
+            rows_ = data if isinstance(data, list) else (data.values() if isinstance(data, dict) else [])
+            for x in rows_:
+                if not isinstance(x, dict): continue
+                aid = str(x.get('aid') or x.get('AID') or '').strip()
+                if aid in cxl_aids:
+                    cs = re.sub(r'\s*\(\d+\)\s*$', '', str(x.get('case') or x.get('Case #') or '')).strip()
+                    if cs:
+                        for iso_d in cxl_aids[aid]: out.add((cs, iso_d))
     return out
 
 if __name__ == '__main__':

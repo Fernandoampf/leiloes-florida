@@ -1,5 +1,5 @@
 {
- "_doc": "PROPOSTA 13 (16/11): processos de foreclosure ABERTOS, dentro do git, SÓ com campos sem nome de pessoa – o Claude/Fernando destravam com commit. Um item por processo: county (minúsculas sem espaço: orange, lee, stlucie, palmbeach, miamidade...), case (como no clerk/RealAuction) e só estes campos: opened (AAAA-MM-DD, obrigatório para destravar o CONFERIR PROCESSO), firstMortgage (true/false: a hipoteca executada é a 1ª?; false = trava de título), fed (true = EUA/HUD/VA/SBA entre os réus, resgate de 1 ano), hoa (true = associação entre os réus), fjAmount (US$ do Final Judgment, OFICIAL – substitui o julgamento da lista e qualquer estimativa; em processo com vários imóveis deixe vazio: o RealAuction já publica o valor de cada parcela), fjDate (AAAA-MM-DD, juros contam daqui), cancelMotion (true/false), bankruptcy (true/false ou [{case, date}]), rejected (true = descartada pelo Fernando → PASSAR), titleOk (true = título conferido, tira a trava de título). Qualquer outro campo é ignorado pelo build. Nomes (autor, advogado, réus) só em /workspace/auc/statewide/cases/cases_manual.json, fora do git.",
+ "_doc": "PROPOSTA 13 (16/11): processos de foreclosure ABERTOS, dentro do git, SÓ com campos sem nome de pessoa – o Claude/Fernando destravam com commit. Um item por processo: county (minúsculas sem espaço: orange, lee, stlucie, palmbeach, miamidade...), case (como no clerk/RealAuction) e só estes campos: opened (AAAA-MM-DD, obrigatório para destravar o CONFERIR PROCESSO), firstMortgage (true/false: a hipoteca executada é a 1ª?; false = trava de título), fed (true = EUA/HUD/VA/SBA entre os réus, resgate de 1 ano), hoa (true = associação entre os réus), fjAmount (US$ do Final Judgment, OFICIAL – substitui o julgamento da lista e qualquer estimativa; em processo com vários imóveis deixe vazio: o RealAuction já publica o valor de cada parcela), fjDate (AAAA-MM-DD, juros contam daqui), cancelMotion (true/false), bankruptcy (true/false ou [{case, date}]), rejected (true = descartada pelo Fernando → PASSAR), titleOk (true = título conferido, tira a trava de título). Qualquer outro campo é ignorado pelo build. Nomes (autor, advogado, réus) só em /workspace/auc/statewide/cases/cases_manual.json, fora do git. PROPOSTA 48 (15/12, aprovada): problem (texto = problema documentado 🔴 → veredito PROCESSO e nota < 60 até liberar), checkFirstMtg (true = 🟡 só selo 'conferir 1ª hipoteca', não derruba).",
  "items": [
   {
    "county": "orange",
@@ -9,7 +9,8 @@
    "fed": true,
    "fjAmount": 189470.64,
    "fjDate": "2026-01-20",
-   "titleOk": true
+   "titleOk": false,
+   "problem": "sentença final assinada em 20/01/2026 11:39, 1h após aviso de falência Ch.13 (19/01) sem anular suspensão nem sentença nova; land trust fora do processo (equipe 15–17/12: NÃO DEPOSITAR)"
   },
   {
    "county": "orange",
@@ -53,6 +54,24 @@
    "hoa": false,
    "fjDate": "2026-09-30",
    "cancelMotion": false
+  },
+  {
+   "county": "orange",
+   "case": "2026-CA-005387-O",
+   "opened": "2026-12-17",
+   "firstMortgage": false,
+   "fjAmount": 589509.23,
+   "problem": "execução de sentença de dinheiro de outro estado (CA, US$ 589,5k), não é hipoteca; 1ª hipoteca (Onity/ex-PHH 2020) não citada sobrevive ao leilão (equipe 17/12: NÃO DEPOSITAR)"
+  },
+  {
+   "county": "polk",
+   "case": "2026CA001659A000BA",
+   "checkFirstMtg": true
+  },
+  {
+   "county": "polk",
+   "case": "2025CA003460A000BA",
+   "checkFirstMtg": true
   }
  ]
 }

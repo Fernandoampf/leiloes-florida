@@ -173,6 +173,17 @@ def load(county, targets, today):
         json.dump(d, open(p, 'w'))
     return d
 
+TH_RE = re.compile(r'\b(TOWNHOM\w*|TOWNHOUS\w*|TWNHS|TWNHM|ROW\s*HOUSE)\b', re.I)
+TH_LSQ_MAX = 3600    # parcela com área de terreno pequena (parede comum / townhouse)
+
+def is_townhouse(sub, leg, lsq, ty_hint=None):
+    """PROPOSTA 46 (aprovada 15/12): distingue townhouse de casa térrea dentro do grupo sfr (DOR 001)."""
+    if ty_hint == 'Townhouse': return True
+    if sub and TH_RE.search(str(sub)): return True
+    if leg and TH_RE.search(str(leg)): return True
+    if lsq and 0 < lsq <= TH_LSQ_MAX: return True
+    return False
+
 def _group(uc):
     return 'land' if uc == '000' else 'sfr' if uc in ('001', '007') else 'condo' if uc in ('004', '005') else 'mob' if uc == '002' else 'multi' if uc in ('003', '008') else None
 
@@ -241,7 +252,9 @@ def estimate(d, pid, zh_of, today, ty_hint=None):
             qq = lambda v, p: v[min(len(v) - 1, int(p * (len(v) - 1) + 0.5))]
             ctx['newH'] = dict(n=len(P_), p50=round(qq(P_, .5)), p75=round(qq(P_, .75)), p90=round(qq(P_, .9)),
                                f50=round(qq(F_, .5)), f75=round(qq(F_, .75)), f90=round(qq(F_, .9)), sz50=round(qq(Z_, .5)), sz75=round(qq(Z_, .75)), since=ty - 4)
+    subj_th = is_townhouse(s['sub'], s['leg'], s['lsq'], ty_hint) if g == 'sfr' else False
     cand = []
+    drop_type = 0
     for r in d['sales']:
         sub, nb, x, y, uc, prc, yr, mo, lvg, ayb, lsq, addr, zp, vi, rpid = r
         if rpid == nal.npid(s['pid']) or _group(uc) != g: continue
@@ -250,7 +263,14 @@ def estimate(d, pid, zh_of, today, ty_hint=None):
         else:
             if vi == 'V' or not lvg: continue
             if size and not (0.75 * size <= lvg <= 1.25 * size): continue
-            if s['ayb'] and ayb and abs(ayb - s['ayb']) > 15: continue
+            if s['ayb'] and ayb and abs(ayb - s['ayb']) > 10: continue   # PROPOSTA 46(c): ano ±10
+            if g == 'sfr':
+                same_sub_ = bool(s['sub'] and sub == s['sub'])
+                sale_th = is_townhouse(sub, '', lsq, 'Townhouse' if (same_sub_ and subj_th and (not lsq or lsq <= 5500)) else None)
+                if sale_th != subj_th:
+                    dist_ = math.hypot(x - s['xy'][0], y - s['xy'][1]) if (x is not None and s['xy']) else None
+                    if same_sub_ or (dist_ is not None and dist_ <= 2.01): drop_type += 1
+                    continue
         dist = math.hypot(x - s['xy'][0], y - s['xy'][1]) if (x is not None and s['xy']) else None
         f = fac(zp, yr, mo)
         imp = prc * f * ((size / lsq) ** 0.3 if land else (size / lvg if size else 1))
@@ -277,16 +297,19 @@ def estimate(d, pid, zh_of, today, ty_hint=None):
     if len(K) >= 3: L = K
     else: nout = 0
     vals = sorted(c['adj'] for c in L)
-    est = statistics.median(vals)
     q = lambda p: vals[min(len(vals) - 1, int(p * (len(vals) - 1) + 0.5))]
     lo, hi = q(0.25), q(0.75)
+    # PROPOSTA 46(d): mediana; quando < 5 comps do mesmo tipo (construído), usar P25 (conservador) e marcar "revenda conservadora"
+    cons = (not land) and len(L) < 5
+    est = lo if cons else statistics.median(vals)
     conf = BASE[lv] + min(15, 2 * (len(L) - 3))
     disp = (hi - lo) / est if est else 1
     conf -= 25 if disp > 0.6 else 12 if disp > 0.35 else 0
     if min(c['age'] for c in L) > 12: conf -= 5
     conf = max(0, min(100, conf))
     return dict(lvl=lv, lvlTxt=txt, n=len(L), est=round(est), lo=round(lo), hi=round(hi), conf=conf,
-                confTxt='alta' if conf >= 70 else 'média' if conf >= 50 else 'baixa', g=g,
+                confTxt='alta' if conf >= 70 else 'média' if conf >= 50 else 'baixa', g=('townhouse' if subj_th else g),
+                cons=cons or None, dropType=drop_type or None,
                 comps=[[c['addr'], c['d'], c['p'], c['sz'], c['yb'], c['mi'], c['adj']] for c in L], ctx=ctx, nout=nout)
 
 def backtest(d, zh_of, today, months=6, cap=400):
@@ -317,42 +340,53 @@ def backtest(d, zh_of, today, months=6, cap=400):
     return out
 
 
-def nearby_sales(d, pid, today, months=12, band=0.20):
-    """PROPOSTA 7 (Fernando 16/11): closed sales near the subject in the last `months` months of the roll (window ends at the
-    roll's sales cutoff, see anchor_ym), same group (house/condo), living area within ±band. Same subdivision/condo first,
-    then ≈0.5 mi (same PLSS section), then ≈1 mi. Raw sale prices (no time adjustment). -> dict or None (houses only)."""
+def nearby_sales(d, pid, today, months=12, band=0.20, ty_hint=None):
+    """PROPOSTA 7 (Fernando 16/11) + PROPOSTA 46 (aprovada 15/12): closed sales near the subject in the last `months` months
+    of the roll, SAME TYPE (townhouse só com townhouse, casa só com casa), living area within ±band, year built ±10.
+    Mediana com ≥ 5 comps; P25 (revenda conservadora) com < 5 comps. -> dict or None (houses/townhouses/condos)."""
     s = d['subj'].get(pid) if d else None
     if not s: return None
     g = _group(s['uc'])
     if not g or g == 'land': return None
     size = s['lvg']
+    subj_th = is_townhouse(s['sub'], s['leg'], s['lsq'], ty_hint) if g == 'sfr' else False
     ay, am = anchor_ym(d, today); endm = ay * 12 + am
     ty, tm = int(today[:4]), int(today[5:7]); nowm = ty * 12 + tm
     a = d['area'].get('s:' + s['sub']) if s['sub'] else None
     big = bool(a and a[0] > 3000)
     cand = []
+    drop_type = 0
     for r in d['sales']:
         sub, nb, x, y, uc, prc, yr, mo, lvg, ayb, lsq, addr, zp, vi, rpid = r
         if rpid == nal.npid(s['pid']) or _group(uc) != g or vi == 'V' or not prc or not lvg: continue
         m = yr * 12 + mo
         if m > nowm or endm - m >= months: continue
         if size and not ((1 - band) * size <= lvg <= (1 + band) * size): continue
+        if s['ayb'] and ayb and abs(ayb - s['ayb']) > 10: continue   # PROPOSTA 46(c): ano ±10
         dist = math.hypot(x - s['xy'][0], y - s['xy'][1]) if (x is not None and s['xy']) else None
         same = bool(s['sub'] and sub == s['sub']) or bool(not s['sub'] and s['nb'] and nb == s['nb'])
+        if g == 'sfr':
+            sale_th = is_townhouse(sub, '', lsq, 'Townhouse' if (same and subj_th and (not lsq or lsq <= 5500)) else None)
+            if sale_th != subj_th:
+                if same or (dist is not None and dist <= 1.01): drop_type += 1
+                continue
         cand.append(dict(addr=addr or '(sem endereço)', d=f'{yr}-{mo:02d}', p=prc, sz=lvg, mi=round(dist, 1) if dist is not None else None, same=same, m=m))
     pick = None
-    for lv, txt, f in (('sub', 'mesmo condomínio/subdivisão' if g != 'sfr' else 'mesma subdivisão', lambda c: c['same'] and (not big or (c['mi'] is not None and c['mi'] <= 1.01))),
+    for lv, txt, f in (('sub', 'mesmo condomínio/subdivisão' if (g != 'sfr' or subj_th) else 'mesma subdivisão', lambda c: c['same'] and (not big or (c['mi'] is not None and c['mi'] <= 1.01))),
                        ('r05', '≈0,5 mi (mesma seção)', lambda c: c['mi'] is not None and c['mi'] <= 0.01),
                        ('r1', '≈1 mi', lambda c: c['mi'] is not None and c['mi'] <= 1.01)):
         L = [c for c in cand if f(c)]
         if len(L) >= 3: pick = (lv, txt, L); break
         if L and (not pick or len(L) > len(pick[2])): pick = (lv, txt, L)
     to = f'{ay}-{am:02d}'   # PROPOSTA 14: mês em que termina o rol ("vendas até mm/aa")
-    if not pick: return dict(n=0, win=f'{(endm - months + 1) // 12}-{((endm - months) % 12) + 1:02d}', to=to, size=size)
+    if not pick: return dict(n=0, win=f'{(endm - months + 1) // 12}-{((endm - months) % 12) + 1:02d}', to=to, size=size, dropType=drop_type or None)
     lv, txt, L = pick
     L.sort(key=lambda c: (-c['m'], c['mi'] if c['mi'] is not None else 9))
     L = L[:12]
     ps = sorted(c['p'] for c in L)
     q = lambda p: ps[min(len(ps) - 1, int(p * (len(ps) - 1) + 0.5))]
-    return dict(lvl=lv, txt=txt, n=len(L), med=round(statistics.median(ps)), lo=q(0.25), hi=q(0.75), size=size,
+    lo, hi = q(0.25), q(0.75)
+    cons = len(L) < 5
+    med = round(lo) if cons else round(statistics.median(ps))
+    return dict(lvl=lv, txt=txt, n=len(L), med=med, lo=lo, hi=hi, size=size, cons=cons or None, dropType=drop_type or None,
                 win=f'{(endm - months + 1) // 12}-{((endm - months) % 12) + 1:02d}', to=to, l=[[c['addr'], c['d'], c['p'], c['sz'], c['mi']] for c in L])

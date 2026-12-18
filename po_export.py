@@ -363,9 +363,13 @@ def enrich(items, directory=None, today=None, closed=None):
         g = groups.setdefault((row['county'], row['kind'], row['case_n'], row['date_iso']), {})
         g[row['parcel'] or row['street_n'] or row['addr']] = row
     multi = {k: g for k, g in groups.items() if len(g) > 1}
-    closed_n = {(ncase(c), d) for c, d in (closed or ())}
+    closed_n = {(ncase(c), d) for c, d in (closed or ()) if not str(c).startswith('AID:')}
+    closed_aid = {(str(c)[4:], d) for c, d in (closed or ()) if str(c).startswith('AID:')}
     for row in unmatched:
-        if row['case_n'] and (row['case_n'], row['date_iso']) in closed_n:   # canceled/redeemed on the clerk site
+        row_aid = None
+        m_aid = re.search(r'[?&]AID=(\d+)', str(row.get('url') or row.get('detail') or ''), re.I)
+        if m_aid: row_aid = m_aid.group(1)
+        if (row['case_n'] and (row['case_n'], row['date_iso']) in closed_n) or (row_aid and (row_aid, row['date_iso']) in closed_aid):   # canceled/redeemed on the clerk site (case # ou AID)
             how_c['closed_skip'] = how_c.get('closed_skip', 0) + 1
             continue
         items.append(po_only_item(row))
