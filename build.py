@@ -302,8 +302,9 @@ def comps_for(sales_by_zip, zp, uc, sqft, yr, lsq, addr_norm, ty):
     sel = rows[:8]
     if not sel: return None
     cons = (not land) and len(sel) < 5
+    cp_conf = 'alta' if len(sel) >= 5 else ('média' if len(sel) >= 3 else 'baixa')
     out = dict(n=len(rows), g=('townhouse' if (g == 'sfr' and local_comps.is_townhouse('', '', lsq, ty)) else g),
-               cons=cons or None, dropType=drop_type or None,
+               cons=cons or None, dropType=drop_type or None, conf=cp_conf,
                l=[[s[8].title(), s[2], f'{s[3]}-{(s[4] or 0):02d}', s[5], s[6], s[7]] for s in sel])
     if len(sel) >= 3:
         if land:
@@ -696,7 +697,7 @@ def prefetch_all(items, args):
 # DOR county numbers (11 Alachua … 77 Washington) – fallback when the NAL file name has no number (Broward_Preliminary_NAL…)
 DOR_CO_NO = {c: str(11 + i) for i, c in enumerate(['alachua', 'baker', 'bay', 'bradford', 'brevard', 'broward', 'calhoun', 'charlotte', 'citrus', 'clay', 'collier', 'columbia', 'miamidade', 'desoto', 'dixie', 'duval', 'escambia', 'flagler', 'franklin', 'gadsden', 'gilchrist', 'glades', 'gulf', 'hamilton', 'hardee', 'hendry', 'hernando', 'highlands', 'hillsborough', 'holmes', 'indianriver', 'jackson', 'jefferson', 'lafayette', 'lake', 'lee', 'leon', 'levy', 'liberty', 'madison', 'manatee', 'marion', 'martin', 'monroe', 'nassau', 'okaloosa', 'okeechobee', 'orange', 'osceola', 'palmbeach', 'pasco', 'pinellas', 'polk', 'putnam', 'stjohns', 'stlucie', 'santarosa', 'sarasota', 'seminole', 'sumter', 'suwannee', 'taylor', 'union', 'volusia', 'wakulla', 'walton', 'washington'])}
 
-def county_slug(c): return c.replace('myorangeclerk', 'orange').replace('-', '')
+def county_slug(c): return (c or '').lower().replace('myorangeclerk', 'orange').replace('-', '')
 
 def geofill(out, args, today):
     """17/11: itens que saíram do laço sem coordenada -> Censo em LOTE (endereço) e FDOR centro da parcela (nº), no MESMO
@@ -995,7 +996,13 @@ def build_items(args):
         acres = num(P0.get('lotSizeAcres'))
         if acres is None and num(P0.get('lotSizeSqFt')): acres = num(P0.get('lotSizeSqFt')) / 43560
         if acres is None and nf and nf.get('lsq'): acres = nf['lsq'] / 43560
-        sqft = num(P0.get('sumLivingAreaSqFt')) or (num(nf.get('lvg')) if nf else None)
+        _sq_po = num(P0.get('sumLivingAreaSqFt'))
+        _sq_nal = num(nf.get('lvg')) if nf else None
+        sqft = _sq_po or _sq_nal
+        sqft_src = ('PropertyOnion (área informada)' if _sq_po else ('DOR NAL (área informada; em alguns condados inclui garagem/total — conferir no Property Appraiser)' if _sq_nal else None))
+        sqft_tot = None
+        if _sq_po and _sq_nal and abs(_sq_po - _sq_nal) / max(_sq_po, _sq_nal) > 0.05:
+            sqft_tot = max(_sq_po, _sq_nal)
         yr = num(P0.get('yearBuilt')) or (num(nf.get('ayb')) if nf else None)
         if yr and yr < 1800: yr = None
         lu = dictval(P0.get('landUseCode'))
@@ -1027,7 +1034,7 @@ def build_items(args):
             acres = num(poe.get('lot')) / 43560
         beds = num(P0.get('bedrooms')) or num(poe.get('beds'))
         baths = num(P0.get('bathTotalCalc')) or num(poe.get('baths'))
-        if not sqft and poe.get('sqft'): sqft = num(poe.get('sqft'))
+        if not sqft and poe.get('sqft'): sqft = num(poe.get('sqft')); sqft_src = 'PropertyOnion (export)'
         raw_sqft, raw_yr = sqft, yr
         if land: beds = baths = sqft = yr = None
         if poe.get('cmv') and not mkt: mkt = num(poe.get('cmv'))
@@ -1191,7 +1198,7 @@ def build_items(args):
         nobid = bool((it.get('po_only') or x.get('inperson')) and not ref)
         if it.get('bid_fill') and ref:
             notes.append(f"Julgamento/lance obtido no RealAuction ({it['bid_fill'].get('how')}).")
-        pool = bool(dictval(P0.get('poolCode')))
+        pool = bool(dictval(P0.get('poolCode')) or P0.get('pool') or re.search(r'\b(POOL|PL2|SWIMMING\s+POOL)\b', str(P0.get('extraFeatures') or '') + ' ' + str(x.get('desc') or ''), re.I))
         units = (nf or {}).get('nu') or num(P0.get('sumResidentialUnits'))
         _man0 = manual.get((cs, nal.npid(x.get('parcel') or ''))) or {}
         _roof_ok = bool(_man0.get('roofOk') or (_man0.get('roofYr') and int(_man0['roofYr']) >= int(today[:4]) - 15))
@@ -1251,7 +1258,7 @@ def build_items(args):
             cc = COUNTY_LL.get(cs); dist = hav(ORLANDO, cc) if cc else None; dapprox = True
         # ---- PO auctions for same date
         same = [a for a in (P0.get('auctions') or []) if (a.get('auction_date') or '').startswith(d_iso)]
-        plaint_raw = ' '.join(str(a.get('auction_plaintiffs') or '') for a in same) + ' ' + str((x.get('inperson') or {}).get('plaintiff') or '')
+        plaint_raw = ' '.join(str(a.get('auction_plaintiffs') or '') for a in same) + ' ' + str((x.get('inperson') or {}).get('plaintiff') or '') + ' ' + str(x.get('plaint') or x.get('plaintiff') or '')
         defend = ' '.join(str(a.get('auction_defend') or '') for a in same)
         status = [a.get('auction_status') for a in same]
         # ---- flags
@@ -1399,7 +1406,7 @@ def build_items(args):
                 v = ast.literal_eval(sv) if sv.strip().startswith('[') else [sv]
                 return ', '.join(str(i).strip() for i in v if str(i).strip())
             except Exception: return sv.strip()
-        plaintiff = ' | '.join(plist(str(a.get('auction_plaintiffs'))) for a in same if a.get('auction_plaintiffs')) or (x.get('inperson') or {}).get('plaintiff') or None
+        plaintiff = ' | '.join(plist(str(a.get('auction_plaintiffs'))) for a in same if a.get('auction_plaintiffs')) or (x.get('inperson') or {}).get('plaintiff') or x.get('plaint') or x.get('plaintiff') or ((cf0 or {}).get('plaintiff') if isinstance(cf0, dict) else None) or None
         hist = sorted([dict(d=(a.get('auction_date') or '')[:10], t=a.get('listing_type'), s=a.get('auction_status'),
                             b=num(a.get('auction_openingbid')) or num(a.get('auction_fj')))
                        for a in (P0.get('auctions') or []) if (a.get('auction_date') or '')[:10] and not (a.get('auction_date') or '').startswith(d_iso)],
@@ -1490,7 +1497,7 @@ def build_items(args):
             survAmt=round(surv_amt) if surv_amt else None, survWhy=surv_why, survOrig=round(surv_orig) if surv_orig else None,
             rj=rj, jv85=round(jv85) if jv85 else None,
             survDeduct=True if (surv_amt and src == 'FC' and (hoa_pl or surv_src in ('processo', 'po'))) else None, survSrc=surv_src,
-            beds=beds, baths=baths, sqft=sqft, yr=int(yr) if yr else None, ac=round(acres, 3) if acres else None,
+            beds=beds, baths=baths, sqft=sqft, sqftSrc=sqft_src, sqftTot=sqft_tot, yr=int(yr) if yr else None, ac=round(acres, 3) if acres else None,
             zon=P0.get('zoning') or None, subst=subst, fz=fz or None, lat=lat, lon=lon, gsrc=gsrc if lat else None,
             dist=round(dist) if dist is not None else None, dap=dapprox, rep=repairs, repw=rwhy,
             fl=flags, note=' '.join(notes[:3]) or None, links=dict(auc=x.get('detail'), po=po_url, pa=pa, list=x.get('url')),
@@ -1508,7 +1515,7 @@ def build_items(args):
             plat=('Presencial' if x.get('inperson') else 'PropertyOnion' if it.get('po_only') else x.get('platform')),
             ip=x.get('inperson'), addrSrc=x.get('addr_src'), addr0=x.get('addr0'), scan=x.get('scan'), cver=x.get('cver'),
             pmax=x.get('pmax') if x.get('pmax') not in (None, 'Hidden') else None,
-            pmaxH=(src == 'FC' and x.get('pmax') == 'Hidden') or None, fjd=fjd, pk=pk, bd=(bankbid_log.day_read(BBH, x.get('aid'), today) if src == 'FC' and BBH else None), fjPO=fj_po, cf=cf, cfWhy=cf_why, cfP=cf_p, bh=([e for i, e in enumerate(bh) if i == 0 or abs(e[1] - bh[i - 1][1]) > 0.5][-6:] if bh else None), bhl=(bh[-1][0] if bh else None), bhn=(len(bh) if bh else None),
+            pmaxH=(src == 'FC' and x.get('pmax') == 'Hidden') or None, fjd=fjd, pk=pk, bd=(bankbid_log.day_read(BBH, x.get('aid'), today) if src == 'FC' and BBH else None), fjPO=fj_po, cf=cf, cfWhy=cf_why, cfP=cf_p, bh=([e for i, e in enumerate(bh) if i == 0 or abs(e[1] - bh[i - 1][1]) > 0.5][-6:] if bh else None), bhl=(bh[-1][0] if bh else ((x.get('pmaxAt') or '')[:10] or x.get('scan'))), bhn=(len(bh) if bh else None),
             new=first == today, first=first if first != '0000-00-00' else None, muni=dictval(P0.get('municipality')),
         )
         # ---- type conflict: DOR says vacant land, other sources say something is built there
@@ -1612,6 +1619,48 @@ def build_items(args):
         rec.setdefault('fl', []); rec.setdefault('links', {})
         if nf and nf.get('pid') and rec.get('ty') in ('Lote', 'Terreno'): rec['_pid'] = nf['pid']
         if gneed: rec['_gneed'] = gneed
+        # ---- P57a / P57b / P38 (17/12): selos informativos (EXIBIÇÃO APENAS — não alteram conta, nota nem veredito)
+        _rfl = list(rec.get('fl') or [])
+        if rec.get('val') and rec.get('jv') and rec['jv'] > 0:
+            _ratio = rec['val'] / rec['jv']
+            if _ratio > 2.0 or _ratio < 0.6:
+                rec['valJvRatio'] = round(_ratio, 2)
+                if 'valmis' not in _rfl: _rfl.append('valmis')
+                if land and _ratio > 2.0 and 'lotsusp' not in _rfl: _rfl.append('lotsusp')
+        if src == 'FC':
+            _MORT_RE = re.compile(
+                r'\b(BANK|MORTGAGE|LOAN|SERVIC|TRUST|CREDIT UNION|FINANCIAL|FUNDING|LENDING|FANNIE|FREDDIE|'
+                r'FEDERAL NATIONAL|FEDERAL HOME|HUD|HOUSING|SECRETARY OF|VETERANS|WELLS FARGO|CHASE|CITIMORTGAGE|'
+                r'NATIONSTAR|PENNYMAC|LAKEVIEW|CARRINGTON|NEWREZ|SHELLPOINT|FREEDOM|ROCKET|MIDFIRST|PHH|'
+                r'SELECT PORTFOLIO|SPECIALIZED|DEUTSCHE|HSBC|TRUIST|REGIONS|PNC|FIFTH THIRD|FLAGSTAR|GUILD|'
+                r'LOANCARE|COOPER|CALIBER|OCWEN|FAY|RUSHMORE|SELENE|BAYVIEW|WILMINGTON|CAPITAL ONE|USAA|'
+                r'SUNCOAST|VYSTAR|SPACE COAST|FAIRWINDS|AMERIS|SEACOAST|SYNOVUS|CENTENNIAL|SOUTHSTATE|'
+                r'SANTANDER|CROSSCOUNTRY|MOVEMENT|CMG|UNITED WHOLESALE|PLANET HOME|ONITY|M&T|BMO|CITIBANK|'
+                r'KEYBANK|CAPITAL|FINANCE|CREDIT|SAVINGS|NATIONAL ASSOC|MTG|EVERBANK|LOANDEPOT|CLICK N CLOSE|'
+                r'GROUNDFLOOR|HABITAT FOR HUMANITY)\b', re.I
+            )
+            _pl_txt = (rec.get('plaint') or '').strip()
+            _cf_prob = str((cf or {}).get('problem') or '') + ' ' + str((cf or {}).get('checkFirstMtg') or '')
+            _lien_ev = bool(re.search(r'judgment\s+lien|lien\s+foreclosure|code\s+enforcement|mechanic|second\s+mortgage|junior\s+lien', _pl_txt + ' ' + _cf_prob + ' ' + str(x.get('desc') or ''), re.I))
+            if hoa_pl or _lien_ev or (_pl_txt and not _MORT_RE.search(_pl_txt)):
+                if 'non1st' not in _rfl: _rfl.append('non1st')
+        # ---- Correções manuais de dados oficiais (property_facts_manual.json — P56, P57b, ce5fafb)
+        if not hasattr(build_items, '_pfm'):
+            _pfm_p = os.path.join(HERE, 'data', 'property_facts_manual.json')
+            build_items._pfm = (json.load(open(_pfm_p, encoding='utf-8')).get('by_parcel') or {}) if os.path.exists(_pfm_p) else {}
+        _pfm_k = f"{cs}|{nal.npid(rec.get('parcel') or '')}" if rec.get('parcel') else ''
+        _pfm = build_items._pfm.get(_pfm_k)
+        if _pfm:
+            if 'pool' in _pfm: rec['pool'] = bool(_pfm['pool'])
+            if _pfm.get('sqft'): rec['sqft'] = _pfm['sqft']
+            if _pfm.get('sqftTot'): rec['sqftTot'] = _pfm['sqftTot']
+            if _pfm.get('sqftSrc'): rec['sqftSrc'] = _pfm['sqftSrc']
+            if _pfm.get('ty'): rec['ty'] = _pfm['ty']
+            for _fl_a in (_pfm.get('fl_add') or []):
+                if _fl_a not in _rfl: _rfl.append(_fl_a)
+            if _pfm.get('note_add'):
+                rec['note'] = ((rec.get('note') or '') + (' · ' if rec.get('note') else '') + _pfm['note_add']).strip()
+        rec['fl'] = _rfl
         out.append(rec)
     geofill(out, args, today)
     # ---- ≈0.5 mi radius (FDOR cadastral) for lots the supply rule would discount; applied from the cache, refreshed incrementally

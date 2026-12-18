@@ -363,13 +363,19 @@ def enrich(items, directory=None, today=None, closed=None):
         g = groups.setdefault((row['county'], row['kind'], row['case_n'], row['date_iso']), {})
         g[row['parcel'] or row['street_n'] or row['addr']] = row
     multi = {k: g for k, g in groups.items() if len(g) > 1}
-    closed_n = {(ncase(c), d) for c, d in (closed or ()) if not str(c).startswith('AID:')}
+    closed_n = {(ncase(c), d) for c, d in (closed or ()) if not str(c).startswith(('AID:', 'ADDR:', 'PARCEL:'))}
     closed_aid = {(str(c)[4:], d) for c, d in (closed or ()) if str(c).startswith('AID:')}
+    closed_addr = {(nstreet(str(c)[5:]), d) for c, d in (closed or ()) if str(c).startswith('ADDR:')}
+    closed_parcel = {(str(c)[7:], d) for c, d in (closed or ()) if str(c).startswith('PARCEL:')}
     for row in unmatched:
         row_aid = None
         m_aid = re.search(r'[?&]AID=(\d+)', str(row.get('url') or row.get('detail') or ''), re.I)
         if m_aid: row_aid = m_aid.group(1)
-        if (row['case_n'] and (row['case_n'], row['date_iso']) in closed_n) or (row_aid and (row_aid, row['date_iso']) in closed_aid):   # canceled/redeemed on the clerk site (case # ou AID)
+        row_pd = digits(row.get('parcel') or row.get('parcel_raw') or '').lstrip('0')
+        if ((row['case_n'] and (row['case_n'], row['date_iso']) in closed_n)
+                or (row_aid and (row_aid, row['date_iso']) in closed_aid)
+                or (row.get('street_n') and (row['street_n'], row['date_iso']) in closed_addr)
+                or (len(row_pd) >= 6 and (row_pd, row['date_iso']) in closed_parcel)):   # P44+P54: canceled/redeemed on clerk site (case, AID, addr ou parcel)
             how_c['closed_skip'] = how_c.get('closed_skip', 0) + 1
             continue
         items.append(po_only_item(row))

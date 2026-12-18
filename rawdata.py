@@ -44,7 +44,7 @@ def collect():
         for f in sorted(glob.glob(os.path.join(SW, sub, '*.json'))):
             base = os.path.basename(f)[:-5]
             county, date = base.rsplit('_', 1)
-            if kind == 'FC' and county == 'myorangeclerk': continue     # Orange FC comes from fc_all.json (fco scrape)
+            # P51/P53 (17/12): myorangeclerk previews now parse full fields; read them directly (fc_all.json remains fallback)
             date = date.replace('-', '/')
             # host: tax deeds may live on the combined realforeclose site
             host = None
@@ -109,6 +109,14 @@ def closed_cases():
                         aid = str(r['AID']).strip()
                         out.add(('AID:' + aid, iso))
                         cxl_aids.setdefault(aid, set()).add(iso)
+                    # P54 (17/12): also index canceled items by normalized street and parcel digits
+                    st_raw = (r.get('Property Address') or '').strip()
+                    if st_raw:
+                        st_n = re.sub(r'\s+', ' ', re.sub(r'[^A-Z0-9 ]', ' ', st_raw.upper())).strip()
+                        if st_n: out.add(('ADDR:' + st_n, iso))
+                    p_raw = next((r.get(k) for k in ('Parcel ID', 'Parcel Key', 'Alternate Key') if (r.get(k) or '').strip()), '')
+                    p_dig = re.sub(r'[^0-9]', '', p_raw or '').lstrip('0')
+                    if len(p_dig) >= 6: out.add(('PARCEL:' + p_dig, iso))
     # resolve canceled Orange (and any other) AIDs to Case # via fc_all.json and results_history.json
     if cxl_aids:
         for fn in ('fc_all.json', 'results_history.json'):

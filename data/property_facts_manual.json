@@ -1,0 +1,54 @@
+{
+  "_doc": "Correções de dados oficiais conferidos no GIS / Property Appraiser / PACER (P56, P57b e entrada do Claude 17/12 22:23 ET ce5fafb). Sem nomes pessoais.",
+  "by_parcel": {
+    "orange|302220032801140": {
+      "pool": false,
+      "src": "GIS Orange Parcels (17/12): sem piscina"
+    },
+    "orange|302211555400230": {
+      "pool": false,
+      "fl_add": [
+        "bkchk"
+      ],
+      "note_add": "Falência Cap. 13 aberta (6:26-bk-06298, desde 14/08/2026)",
+      "src": "GIS Orange Parcels + PACER (17/12): sem piscina; Cap. 13 aberta"
+    },
+    "orange|302431275000310": {
+      "pool": true,
+      "src": "GIS Orange / Property Appraiser (PL2, 17/12): tem piscina"
+    },
+    "orange|282206924703070": {
+      "sqft": 3650,
+      "sqftTot": 4895,
+      "sqftSrc": "Property Appraiser de Orange (área com ar: 3.650 pé²; 4.895 é área total)",
+      "src": "GIS Orange Parcels (17/12)"
+    },
+    "polk|272630708004001060": {
+      "sqft": 1755,
+      "sqftTot": 2182,
+      "ty": "Townhouse",
+      "sqftSrc": "Property Appraiser de Polk (área com ar: 1.755 pé²; 2.182 no NAL é área total)",
+      "src": "Property Appraiser de Polk (P56, 17/12)"
+    },
+    "polk|252825354000000060": {
+      "sqft": 1652,
+      "sqftTot": 2701,
+      "sqftSrc": "Property Appraiser de Polk (área com ar: 1.652 pé²; 2.701 no NAL é área total)",
+      "src": "Property Appraiser de Polk (P56, 17/12)"
+    },
+    "orange|302433034701610": {
+      "fl_add": [
+        "non1st"
+      ],
+      "note_add": "Judgment lien foreclosure (sentença de outro estado — 1ª hipoteca sobrevive)",
+      "src": "Conferência de processo (P57b, 17/12)"
+    },
+    "lake|232226011000010000": {
+      "fl_add": [
+        "non1st"
+      ],
+      "note_add": "Execução de HOA (2026CC002177) com hipoteca de 2023 que sobrevive",
+      "src": "GIS Lake / Clerk (ce5fafb, 17/12)"
+    }
+  }
+}

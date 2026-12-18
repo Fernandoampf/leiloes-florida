@@ -682,6 +682,78 @@ def load(offline=False, today=None):
     return res
 
 
+
+_NAL_OWN_IDX = {}
+
+def _load_nal_owner_idx(co):
+    if co in _NAL_OWN_IDX:
+        return _NAL_OWN_IDX[co]
+    import csv, io, zipfile, glob
+    zips = sorted(glob.glob('/workspace/auc/nal/*.zip'), key=lambda f: ('2026' in f, f))
+    zp = None
+    for f in zips:
+        base = os.path.basename(f).lower()
+        if base.startswith(co.lower() + '_'):
+            zp = f
+    by_exact, by_pair = {}, {}
+    if zp:
+        try:
+            z = zipfile.ZipFile(zp)
+            nm = [x for x in z.namelist() if x.lower().endswith('.csv')][0]
+            rd = csv.DictReader(io.TextIOWrapper(z.open(nm), encoding='latin-1', newline=''))
+            for row in rd:
+                own = (row.get('OWN_NAME') or '').strip().upper()
+                addr = (row.get('PHY_ADDR1') or '').strip()
+                if not own or not addr: continue
+                rec = (
+                    (row.get('PARCEL_ID') or '').strip(),
+                    addr,
+                    (row.get('PHY_CITY') or '').strip(),
+                    str(row.get('PHY_ZIPCD') or '')[:5],
+                    str(row.get('DOR_UC') or '').zfill(3),
+                )
+                nn = re.sub(r'\s+', ' ', re.sub(r'[^A-Z0-9 ]', ' ', own)).strip()
+                by_exact.setdefault(nn, []).append(rec)
+                toks = [t for t in nn.split() if len(t) >= 2]
+                if len(toks) >= 2:
+                    by_pair.setdefault((toks[0], toks[1]), []).append(rec)
+                    by_pair.setdefault((toks[1], toks[0]), []).append(rec)
+        except Exception:
+            pass
+    _NAL_OWN_IDX[co] = (by_exact, by_pair)
+    return _NAL_OWN_IDX[co]
+
+
+def _resolve_inperson_nal(co, defendant):
+    """P52 (17/12): resolve address & parcel for Lake/Osceola in-person cases via unique OWN_NAME match in local DOR NAL."""
+    if co not in ('lake', 'osceola') or not defendant:
+        return None
+    by_exact, by_pair = _load_nal_owner_idx(co)
+    if not by_exact:
+        return None
+    def norm_nm(s):
+        s = re.sub(r'\b(ET\s*AL|A/K/A|AKA|F/K/A|FKA|UNKNOWN|SPOUSE|HEIRS|DECEASED|ESTATE OF|TRUSTEE|TR|TRUST|JR|SR|II|III|INC|LLC|CORP)\b.*', '', s.upper())
+        s = re.sub(r'[^A-Z0-9 ]', ' ', s)
+        return re.sub(r'\s+', ' ', s).strip()
+    parts = re.split(r'\s*(?:;|/|\bAND\b|&)\s*', defendant, flags=re.I)
+    for part in parts:
+        toks = [t for t in norm_nm(part).split() if len(t) >= 2]
+        if len(toks) < 2: continue
+        nn = ' '.join(toks)
+        cands = by_exact.get(nn)
+        if not cands:
+            cands = by_pair.get((toks[0], toks[1])) or by_pair.get((toks[-1], toks[0]))
+        if cands:
+            uniq = {c[0]: c for c in cands if c[0]}
+            if len(uniq) == 1:
+                return next(iter(uniq.values()))
+            if len(uniq) <= 3:
+                res_c = [c for c in uniq.values() if c[4] in ('001', '002', '004', '008')]
+                if len(res_c) == 1:
+                    return res_c[0]
+    return None
+
+
 def tag(x, row, co):
     i = INFO[co]
     x['host'] = None                          # in-person sale: never a RealAuction host
@@ -728,10 +800,18 @@ def merge(items, offline=False, today=None):
                 continue
             if r['canceled']: canceled += 1; continue
             ds = f"{r['date'][5:7]}/{r['date'][8:]}/{r['date'][:4]}"
-            x = dict(county=(co if co == 'hernando' else co.capitalize()), host=None, date=ds, aid='ip' + co[:3] + re.sub(r'[^0-9A-Z]', '', r['case'].upper()),
+            x = dict(county=co, host=None, date=ds, aid='ip' + co[:3] + re.sub(r'[^0-9A-Z]', '', r['case'].upper()),
                      case=r['case'], parcel=None, plink=None, street=None, addr='', av=None,
                      url=INFO[co]['list'], detail=r.get('detail') or INFO[co]['list'], owner=None, fj=None, pmax=None,
                      plaintiff=r['plaintiff'])
+            if co in ('lake', 'osceola') and not x.get('addr'):
+                hit_nal = _resolve_inperson_nal(co, r.get('defendant'))
+                if hit_nal:
+                    pid_, st_, ct_, zp_, _uc = hit_nal
+                    x['parcel'] = pid_
+                    x['street'] = st_
+                    x['addr'] = f"{st_}, {ct_.title()}, FL {zp_}".replace(' ,', ',').strip() if ct_ else f"{st_}, FL {zp_}".strip()
+                    x['addr_src'] = 'Endereço/parcela achado pelo nome do réu no roll oficial do DOR (parcela única — conferir no processo)'
             if r.get('addr_raw') or r.get('street'):      # Hernando: the clerk list prints the street address and the Final Judgment (official)
                 x['fj'] = r.get('fj')
                 if r.get('street') and r.get('zip'):

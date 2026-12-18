@@ -370,7 +370,9 @@ def nearby_sales(d, pid, today, months=12, band=0.20, ty_hint=None):
             if sale_th != subj_th:
                 if same or (dist is not None and dist <= 1.01): drop_type += 1
                 continue
-        cand.append(dict(addr=addr or '(sem endereço)', d=f'{yr}-{mo:02d}', p=prc, sz=lvg, mi=round(dist, 1) if dist is not None else None, same=same, m=m))
+        ty_lbl = ('Townhouse' if (g == 'sfr' and subj_th) else {'sfr': 'Casa', 'condo': 'Condo', 'mob': 'Mobile', 'multi': 'Multi'}.get(g, 'Outro'))
+        is_new = bool(ayb and yr and ayb >= yr - 1)
+        cand.append(dict(addr=addr or '(sem endereço)', d=f'{yr}-{mo:02d}', p=prc, sz=lvg, mi=round(dist, 1) if dist is not None else None, same=same, m=m, yr=ayb, ty=ty_lbl, nw=is_new or None))
     pick = None
     for lv, txt, f in (('sub', 'mesmo condomínio/subdivisão' if (g != 'sfr' or subj_th) else 'mesma subdivisão', lambda c: c['same'] and (not big or (c['mi'] is not None and c['mi'] <= 1.01))),
                        ('r05', '≈0,5 mi (mesma seção)', lambda c: c['mi'] is not None and c['mi'] <= 0.01),
@@ -388,5 +390,7 @@ def nearby_sales(d, pid, today, months=12, band=0.20, ty_hint=None):
     lo, hi = q(0.25), q(0.75)
     cons = len(L) < 5
     med = round(lo) if cons else round(statistics.median(ps))
-    return dict(lvl=lv, txt=txt, n=len(L), med=med, lo=lo, hi=hi, size=size, cons=cons or None, dropType=drop_type or None,
-                win=f'{(endm - months + 1) // 12}-{((endm - months) % 12) + 1:02d}', to=to, l=[[c['addr'], c['d'], c['p'], c['sz'], c['mi']] for c in L])
+    conf = 'alta' if (len(L) >= 5 and lv in ('sub', 'r05')) else ('média' if len(L) >= 3 else 'baixa')
+    return dict(lvl=lv, txt=txt, n=len(L), med=med, lo=lo, hi=hi, size=size, cons=cons or None, dropType=drop_type or None, conf=conf,
+                win=f'{(endm - months + 1) // 12}-{((endm - months) % 12) + 1:02d}', to=to,
+                l=[[c['addr'], c['d'], c['p'], c['sz'], c['mi'], c.get('yr'), c.get('ty'), 1 if c.get('nw') else 0] for c in L])
