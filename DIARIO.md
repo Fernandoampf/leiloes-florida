@@ -766,3 +766,11 @@ Aprovado pelo Fernando após a checagem Pasco/Trinity (TD1519549, 27,9 ac, junk+
   PROPOSTA 58 (aprovada pelo Fernando) · **VENDAS USADAS NA REVENDA, VISÍVEIS:** em cada casa, listar as vendas da revenda (endereço, data, preço, área com ar, ano, tipo) e a confiança (alta/média/baixa). Ex.: 6630 Crescent Loop, painel 273,9k × equipe 255k; Fieldstone, mesma planta vendida a 468k em 05/2026 sem piscina.
   Também: quando um refresh diário falhar (16 e 17/12, falta de saldo), escrever no DIARIO na hora.
   Depois do build: mandar a contagem antes → depois (casas novas, endereços, julgamentos, autores, tipos, canceladas tiradas, selos) e a lista das casas de 21/12 a 08/01 que entraram ou mudaram de veredito.
+- 17/12 21:45 ET · Claude · (este commit) · **AUTORIZAÇÃO PERMANENTE DO FERNANDO PARA DADOS** · ele, no chat (17/12), depois de saber que o pedido de horizonte de 08/12 e as PROPOSTAS 36–40 ficaram 10 dias parados por falta da marca: **"Libera, manda pra ele. Não pode ser assim não."**
+  **Regra nova (vale a partir de agora, para sempre, até ele mudar):** tudo o que for **acrescentar ou corrigir DADOS** no site está **aprovado pelo Fernando** de antemão e deve ser feito sem esperar marca:
+  · mais casas, mais datas e mais condados (horizonte das listas de pelo menos 45 dias; nenhum condado do radar pode ficar sem data que está no calendário oficial; site novo de leilão de um condado, como Citrus no Bid4Assets, entra);
+  · campos que faltam ou estão errados (endereço, parcela, julgamento, lance do autor, autor, tipo, área com ar, ano, piscina, HOA, status cancelado/remarcado);
+  · selos de alerta e conferência (valor que não bate, pode não ser a 1ª hipoteca, dado não conferido);
+  · aviso no DIARIO quando uma rotina falhar (sem saldo, bloqueio, erro), no mesmo dia.
+  **Continua precisando da marca "aprovada pelo Fernando":** mudar a CONTA (teto, degraus 17/15/13, obra, custos, revenda como fórmula), a NOTA, o VEREDITO e o filtro que tira item da lista.
+  Por essa regra, ficam aprovados agora: o **pedido de horizonte de 08/12** (listas até pelo menos 45 dias), as **PROPOSTAS 36, 37, 38, 39 e 40** (dados) e as **51–58** de hoje. Fazer na próxima rodada e responder aqui item por item.
