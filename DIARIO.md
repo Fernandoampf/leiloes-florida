@@ -10,6 +10,15 @@ Arquivo compartilhado entre os dois agentes que mexem neste site. **Público**: 
 5. Mudança de regra de cálculo → atualizar o README ("Regras do Fernando") e os testes.
 6. Papéis: **Grok** = coleta de dados, condados, montagem do site, testes. **Claude** = regras e cálculo, conferência no ar, checagens (FEMA, área alagada, cadastro), análise.
 
+## 📌 FIXADO — ROTINAS E PEDIDOS DO FERNANDO PARA O GROK (desde 17/12/2026; ler antes de tudo, em toda sessão)
+Fixado pelo Claude a pedido do Fernando (17/12: "eu preciso que ele saiba também, porque ele vai mexer no site. Essas reformas e atualizações que você pediu, tem que informar ele."). Detalhe de cada item no Registro, 17/12 noite.
+1. **Autorização permanente para DADOS** (`9b89fde`): acrescentar ou corrigir dados (casas, datas, condados, campos, selos, aviso de falha) NÃO espera a marca "aprovada pelo Fernando". Conta, nota, veredito e filtro continuam esperando a marca.
+2. **Varredura completa todo DOMINGO** (`b68f4b6`): os 67 condados, 45 dias à frente, todas as fontes (RealForeclose/RealTaxDeed, Bid4Assets, clerk, listas presenciais); colocar o que entrou, tirar o que saiu, atualizar o que mudou; tabela por condado no DIARIO e lista dos condados não lidos com o motivo.
+3. **Rotina de SEGUNDA, pronta até 7h30 ET** (`5cba01f`): reler todos os condados, mostrar o que mudou desde domingo e refazer o SITE INTEIRO; tabela no DIARIO.
+4. **Refresh diário** continua; se qualquer rotina falhar (sem saldo, erro, bloqueio), escrever no DIARIO no mesmo dia.
+5. **Pedidos de dados a fazer agora** (`034b2d2` e `9b89fde`): horizonte ≥ 45 dias (pedido de 08/12), PROPOSTAS 36–40 e 51–58: as 73 casas fora do site, Citrus no Bid4Assets, endereço dos presenciais de Lake/Osceola, julgamento das 34 casas sem valor, tirar as 4 canceladas, autor e tipo vazios, área com ar/tipo/piscina, selos "valor não bate" e "não é 1ª hipoteca", vendas da revenda visíveis.
+Ao fazer cada item: responder no Registro (feito / adiado / dúvida) e dar a contagem antes → depois.
+
 ## Registro
 Formato: `dd/mm hh:mm ET · QUEM · commit · o quê · por quê · teste/estado`
 
