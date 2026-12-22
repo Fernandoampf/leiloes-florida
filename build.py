@@ -979,7 +979,11 @@ def build_items(args):
             x['street'] = ''; x['addr_src'] = 'Lista oficial do clerk (leilão presencial) sem endereço — ver edital / Final Judgment no processo'
             addr0 = x['addr']
         elif not addr0 and not x.get('parcel'):
-            drop('RealAuction ainda sem endereço e sem parcela (só o processo)'); continue
+            # 22/12: pedido de dados do Claude 21/12 item 4 (autorização permanente de dados) — entra com processo, data e julgamento + selo "sem endereço"
+            x['addr'] = 'Processo ' + str(x.get('case') or x.get('aid')) + ' — endereço não publicado (' + county_name(county_slug(x.get('county') or '')) + ')'
+            x['street'] = ''; x['addr_src'] = 'RealAuction ainda sem endereço e sem parcela (só o processo) — selo "sem endereço"; conferir o endereço no processo/clerk'
+            x['noaddr'] = True
+            addr0 = x['addr']
         if not addr0:
             x['addr'] = 'Parcela ' + str(x['parcel']) + ' (' + county_name(county_slug(x.get('county') or '')) + ')'
             x['street'] = ''; x['addr_src'] = 'RealAuction sem endereço — identificado pela parcela'

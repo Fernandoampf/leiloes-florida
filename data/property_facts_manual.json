@@ -49,6 +49,18 @@
       ],
       "note_add": "Execução de HOA (2026CC002177) com hipoteca de 2023 que sobrevive",
       "src": "GIS Lake / Clerk (ce5fafb, 17/12)"
+    },
+    "lake|252035013000001002": {
+      "note_add": "Duplicado no painel (pedido do Claude 21/12): a lista oficial do clerk de Lake (21/12) traz DOIS processos de foreclosure sobre este endereço, os dois agendados: 2026CA000428 em 22/12/2026 e 2025CA002490 em 12/01/2027. Conferir no processo do clerk qual execução vale antes de qualquer lance.",
+      "src": "Lista do clerk de Lake 21/12/2026"
+    },
+    "lake|352025013000001002": {
+      "note_add": "Duplicado no painel (pedido do Claude 21/12): a lista oficial do clerk de Lake (21/12) traz DOIS processos de foreclosure sobre este endereço, os dois agendados: 2026CA000428 em 22/12/2026 e 2025CA002490 em 12/01/2027. Conferir no processo do clerk qual execução vale antes de qualquer lance.",
+      "src": "Lista do clerk de Lake 21/12/2026"
+    },
+    "osceola|202631526500011063": {
+      "note_add": "Duplicado no painel (pedido do Claude 21/12): a lista oficial do clerk de Osceola (21/12) traz DOIS processos de foreclosure sobre este endereço, os dois agendados: 2025 CA 002511 MF em 19/01/2027 (autor: associação de moradores/HOA) e 2026 CA 000217 MF em 04/02/2027 (autor: banco). Se a execução da HOA não for da 1ª hipoteca, a hipoteca do banco pode sobreviver: conferir no processo antes de qualquer lance.",
+      "src": "Lista do clerk de Osceola 21/12/2026"
     }
   }
 }

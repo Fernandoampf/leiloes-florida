@@ -16,6 +16,7 @@ SRC = {
     'wakulla_td': ('https://wakullaclerk.org/official_records/tax_deed_sales.php', 'html'),
     'gulf_td': ('https://www.gulfclerk.com/courts/tax-deeds/', 'html'),
     'sumter_td': ('https://www.sumterclerk.com/public-records/tax-deeds/tax-deed-sales/', 'html'),
+    'sumter_fc': ('https://www.sumterclerk.com/courts/foreclosures/foreclosure-sales/', 'html'),   # 22/12: pedido de dados do Claude 21/12 (aprovado) — FC presenciais de Sumter
     'lake': ('https://foreclosurecalendar.lakecountyclerkfl.gov/default.aspx', 'html'),
     'osceola': ('https://courts.osceolaclerk.com/reports/CivilMortgageForeclosuresWeb.pdf', 'pdf'),
     'hernando': ('https://hernandoclerk.com/court-services/foreclosure-information/foreclosure-sale-lists/', 'html'),   # page with the links to the scanned PDF lists
@@ -75,6 +76,10 @@ INFO['hernando'] = dict(city='Brooksville', where='Fórum de Hernando — Hernan
                         pay='Leilão presencial às terças e quintas, 11h (exceto feriados legais; cadastro até 10h30). Depósito de 5% na hora, em dinheiro ou cheque administrativo (certified funds); saldo até o fim do próximo dia útil. A lista do clerk pode mudar: os leilões não seguem a ordem da lista (ouvir o número do processo).',
                         docket='https://hernandoclerk.com/court-services/foreclosure-information/foreclosure-sale-lists/', dname='Hernando Clerk — Foreclosure Sale Lists (PDF)',
                         list='https://hernandoclerk.com/court-services/foreclosure-information/foreclosure-sale-lists/')
+INFO['sumter_fc'] = dict(city='Bushnell', where='Fórum de Sumter — Sumter County Courthouse, Historic Wing, 3º andar, Courtroom F, Bushnell', time='10:00 AM',
+                        pay='Leilão de foreclosure PRESENCIAL às 10h no fórum de Sumter (Courtroom F). Depósito e forma de pagamento: conferir com o clerk de Sumter antes do leilão.',
+                        docket='https://www.sumterclerk.com/courts/foreclosures/foreclosure-sales/', dname='Sumter Clerk — Foreclosure Sales',
+                        list='https://www.sumterclerk.com/courts/foreclosures/foreclosure-sales/')
 HERNANDO_HORIZON = '2026-12-31'        # same HORIZON as the RealAuction lists (daily_refresh.py): Hernando items up to 31/12/2026 only
 OCR_PY = '/workspace/ocr-venv/bin/python'   # venv with rapidocr-onnxruntime (the clerk PDFs are scans)
 HOA_RE = re.compile(r'\b(H\.?O\.?A|HOMEOWNER\S*|HOMOWNERS?|ASSOCIAT\w*|OWNERS|CONDOMINIUM|CONDO|ASSOCIATION|ASSN|ASSOC|COMMUNITY|PROPERTY OWNERS|MASTER|CLUB|VILLAS?|ESTATES|TOWNHOMES)\b')
@@ -663,6 +668,89 @@ def load_hernando(offline=False, today=None):
     return rows, metas
 
 
+# Sumter: foreclosure sales are IN PERSON (Bushnell, 10:00 AM). The clerk publishes one HTML list with status, sale date,
+# case, judgment, parties and address: https://www.sumterclerk.com/courts/foreclosures/foreclosure-sales/
+SUMTER_FC_URL = 'https://www.sumterclerk.com/courts/foreclosures/foreclosure-sales/'
+_SUMTER_DIR = {'NORTHEAST': 'NE', 'NORTHWEST': 'NW', 'SOUTHEAST': 'SE', 'SOUTHWEST': 'SW', 'NORTH': 'N', 'SOUTH': 'S', 'EAST': 'E', 'WEST': 'W', 'COUNTY ROAD': 'CR'}
+
+def fetch_sumter_fc(offline=False, today=None):
+    today = today or dt.date.today().isoformat()
+    os.makedirs(DIR, exist_ok=True)
+    path = os.path.join(DIR, f'sumter_fc_{today}.html')
+    if not offline and not os.path.exists(path):
+        try:
+            req = urllib.request.Request(SUMTER_FC_URL, headers={'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Safari/537.36'})
+            data = urllib.request.urlopen(req, timeout=40).read()
+            if len(data) > 5000 and b'Case Number' in data: open(path, 'wb').write(data)
+        except urllib.error.HTTPError as e:
+            print(f'inperson: sumter FC HTTP {e.code} — usando cache')
+        except Exception as e:
+            print(f'inperson: sumter FC fetch failed ({type(e).__name__}); using cache')
+    files = sorted(glob.glob(os.path.join(DIR, 'sumter_fc_*.html')))
+    return files[-1] if files else None
+
+def parse_sumter_fc(path):
+    s = open(path, encoding='utf-8', errors='ignore').read()
+    t = re.sub(r'<script.*?</script>|<style.*?</style>', '', s, flags=re.S)
+    t = html.unescape(re.sub(r'<[^>]+>', ' | ', t)); t = re.sub(r'(\s*\|\s*)+', ' | ', t)
+    rows = []
+    for p in t.split('Status | ')[1:]:
+        f = [x.strip() for x in p.split(' | ')]
+        d = {}
+        for i in range(len(f) - 1):
+            if f[i] in ('Sale Date', 'Case Number', 'Judgement Amount', 'Parties', 'Address'): d.setdefault(f[i], f[i + 1])
+        sd = d.get('Sale Date', ''); case = d.get('Case Number', '')
+        if not re.match(r'\d{2}/\d{2}/\d{4}$', sd) or not case: continue
+        status = f[0].lower()
+        parties = d.get('Parties', '')
+        pl, _, df = re.split(r'\s+(?:-VS-|VS\.?|V-)\s+', parties, maxsplit=1, flags=re.I)[0], None, None
+        mm = re.split(r'\s+(?:-VS-|VS\.?|V-)\s+', parties, maxsplit=1, flags=re.I)
+        pl = mm[0].strip(); df = mm[1].strip() if len(mm) > 1 else ''
+        fj = None
+        try: fj = float(re.sub(r'[^0-9.]', '', d.get('Judgement Amount', '')))
+        except ValueError: pass
+        addr = re.sub(r'\s+', ' ', d.get('Address') or '').strip()
+        street = city = zipc = None
+        if addr:
+            mz = re.search(r'\b(\d{5})(?:-\d{4})?\s*$', addr)
+            zipc = mz.group(1) if mz else None
+            body = addr[:mz.start()] if mz else addr
+            body = re.sub(r',?\s*FL\s*$', '', body.strip().rstrip(',')).strip()
+            if ',' in body:
+                street, _, city = body.rpartition(','); street = street.strip().rstrip('.,'); city = city.strip()
+            else:
+                street = body
+                mu = re.match(r'^(.*\S)\s+(WILDWOOD|BUSHNELL|THE VILLAGES|LADY LAKE|WEBSTER|LAKE PANASOFFKEE|OXFORD|CENTER HILL|SUMTERVILLE|COLEMAN)$', body.upper())
+                if mu: street = body[:mu.end(1)].rstrip('.,'); city = mu.group(2)
+        rows.append(dict(county='sumter', case=case, date=f'{sd[6:]}-{sd[:2]}-{sd[3:5]}', time='10:00 AM', plaintiff=pl, defendant=df,
+                         canceled=bool(re.match(r'cancel', status)), cxwhy=status if status != 'scheduled' else None,
+                         fj=fj, street=street, city=city, zip=zipc, addr_raw=addr or None, status=status))
+    return rows
+
+def sumter_parcel(street):
+    """Unique DOR-roll parcel for a Sumter street (roll prints ST/LN/TER/TRL/CR and NE/NW...). None if 0 or >1 hits."""
+    if not street: return None
+    st = re.sub(r'\s+', ' ', street.upper().replace('.', ' ')).strip()
+    for k, v in _SUMTER_DIR.items(): st = re.sub(r'\b' + k + r'\b', v, st)
+    st = re.sub(r'\bSAINT\b', 'ST', st)
+    cands = [st]
+    w = st.split(' ')
+    for i, tok in enumerate(w):
+        if tok in _SUF and _SUF[tok] != tok:
+            c = list(w); c[i] = _SUF[tok]; cands.append(' '.join(c))
+    for c in cands:
+        p = parcel_by_addr('sumter', c)
+        if p: return p
+    return None
+
+def load_sumter_fc(offline=False, today=None):
+    p = fetch_sumter_fc(offline, today)
+    if not p: return [], None
+    rows = parse_sumter_fc(p)
+    m = re.search(r'_(\d{4}-\d{2}-\d{2})\.', os.path.basename(p))
+    LIST_DATE['sumter'] = dict(file=m.group(1) if m else None, upd=None)
+    return rows, os.path.basename(p)
+
 def load(offline=False, today=None):
     ref = dt.date.fromisoformat(today) if today else dt.date.today()
     res = {}
@@ -678,6 +766,10 @@ def load(offline=False, today=None):
         LIST_DATE[co] = dict(file=m_.group(1) if m_ else None, upd=upd)   # PROPOSTA 3: idade da lista oficial (selo "lista com N dias")
     hrows, hmeta = load_hernando(offline, ref.isoformat())
     for r in hrows: r['ptype'] = ptype(r['plaintiff'])
+    srows, sfile = load_sumter_fc(offline, ref.isoformat())
+    srows = [r for r in srows if 'TIMESHARE' not in (r['plaintiff'] or '').upper()]
+    for r in srows: r['ptype'] = ptype(r['plaintiff'])
+    if srows: res['sumter'] = dict(rows=srows, file=sfile, updated=None)
     res['hernando'] = dict(rows=hrows, file=(f"{len(hmeta)} listas ({', '.join(sorted(hmeta))})" if hmeta else None), updated=LIST_DATE['hernando'].get('upd'), meta=hmeta)
     return res
 
@@ -755,7 +847,7 @@ def _resolve_inperson_nal(co, defendant):
 
 
 def tag(x, row, co):
-    i = INFO[co]
+    i = INFO['sumter_fc'] if co == 'sumter' else INFO[co]
     x['host'] = None                          # in-person sale: never a RealAuction host
     x['url'] = i['list']; x['detail'] = row.get('detail') or i['list']
     if row.get('plaintiff') and not x.get('plaintiff'): x['plaintiff'] = row['plaintiff']
@@ -829,6 +921,18 @@ def merge(items, offline=False, today=None):
                         if pp:
                             x['parcel'] = re.sub(r'[^0-9A-Z]', '', pp.upper())
                             x['addr_src'] += ' · a lista do clerk grafa "' + r['street'] + '", mas o roll do DOR tem "' + pa + '" (mesmo número, ZIP e subdivisão do legal; parcela única ' + pp + '): conferir'
+            if co == 'sumter':      # Sumter clerk list prints the address and the judgment (official)
+                x['url'] = x['detail'] = SUMTER_FC_URL
+                if r.get('fj'): x['fj'] = r['fj']
+                if r.get('street'):
+                    x['street'] = r['street']
+                    x['addr'] = ', '.join([r['street']] + ([r['city'].title()] if r.get('city') else [])) + ', FL' + (' ' + r['zip'] if r.get('zip') else '')
+                    x['addr_src'] = 'Lista oficial do clerk de Sumter (Foreclosure Sales)'
+                    pp = sumter_parcel(r['street'])
+                    if pp:
+                        x['parcel'] = re.sub(r'[^0-9A-Z]', '', pp.upper())
+                        x['addr_src'] += ' · parcela achada pelo endereço no roll do DOR (único): ' + pp
+                else: x['addr_src'] = 'Lista oficial do clerk de Sumter (sem endereço publicado)'
             tag(x, r, co)
             items.append(dict(src='FC', raw=x, known=None, avoid=None, po_only=True, inperson_only=True))
             added += 1; seen.add(k)
