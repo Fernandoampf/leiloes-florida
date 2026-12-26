@@ -61,6 +61,22 @@
     "osceola|202631526500011063": {
       "note_add": "Duplicado no painel (pedido do Claude 21/12): a lista oficial do clerk de Osceola (21/12) traz DOIS processos de foreclosure sobre este endereço, os dois agendados: 2025 CA 002511 MF em 19/01/2027 (autor: associação de moradores/HOA) e 2026 CA 000217 MF em 04/02/2027 (autor: banco). Se a execução da HOA não for da 1ª hipoteca, a hipoteca do banco pode sobreviver: conferir no processo antes de qualquer lance.",
       "src": "Lista do clerk de Osceola 21/12/2026"
+    },
+    "martin|303842002013000304": {
+      "pool": false,
+      "src": "Martin County Property Appraiser, ficha 5259 SE Dell St lida 25/12/2026: Features/Yard Items = Residential Paving e Residential Screen Enclosure; sem piscina"
+    },
+    "orange|272322152701280": {
+      "note_add": "OCPA: venda por warranty deed em 02/12/2026 por US$ 497.000. A lista oficial do Orange (RealForeclose) relida em 25/12/2026 ainda mostra o leilão de 26/01/2027 ativo (área W). Conferir no processo se a venda encerra a execução.",
+      "src": "OCPA GetPRCSales 25/12/2026 + lista RealForeclose Orange 26/01/2027 lida 25/12/2026"
+    },
+    "seminole|22212930003600000": {
+      "note_add": "Terreno de 5,71 acres (PropertyOnion lotSizeAcres 5.71; rol do DOR 249.066 pé²). A mediana de casas não representa este imóvel.",
+      "src": "PropertyOnion cache + NAL Seminole, conferido 25/12/2026"
+    },
+    "orange|302211247800780": {
+      "note_add": "Enchente parcial: 23,2% do polígono do lote em zona FEMA A (Orange County GIS, camada FEMA Flood Zones, medido 25/12/2026). O ponto do endereço dá zona X. Só aviso.",
+      "src": "Orange County GIS AGOL_Open_Data parcelas + FEMA Flood Zones, 25/12/2026"
     }
   }
 }
