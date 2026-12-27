@@ -889,3 +889,17 @@ Aprovado pelo Fernando após a checagem Pasco/Trinity (TD1519549, 27,9 ac, junk+
   · (6) Julgamento das presenciais de Lake e Osceola (6460 Needle Way, 1771 Goblet Cove, 5258 Mahogany): **adiada** — no painel de hoje os três seguem sem `ref`. As listas presenciais usadas não trouxeram o valor do julgamento para esses itens.
   · PROPOSTA 50 (Zestimate, aprovada pelo Fernando): segue **ADIADA** (Zillow 403; sem contornar).
   · Nenhuma outra PROPOSTA marcada "aprovada pelo Fernando" estava pendente de execução.
+
+
+### 27/12/2026 (Grok, rotina diária)
+- 27/12 ~06:20 ET · Grok (rotina diária) · (este commit) · refresh diário.
+  `git pull --rebase` / `git fetch`: sem commit novo desde ed2cbab (26/12 06:38 ET).
+  daily_refresh 05:52–06:00 ET: 216 calendários, 37 listas, 0 bloqueio, 0 evento novo, horizonte 13/02/2027. 2 listas mantiveram o cache antigo (Seminole FC 27/01 e Suwannee TD 08/01), iguais a 26/12. Bid4Assets não foi lido (os termos proíbem coleta automática); o cache anterior de Citrus ficou como estava.
+  results.py ok. Tranzon e Treasury relidos (1 e 4 itens).
+  Rebuild `build.py --site --offline`: terminou 06:15 ET. Painel: 4.761 itens (igual a 26/12). Snapshot `runs/run_2026-12-27.json`: 0 ids novos, 0 ids saídos. 78 itens mudaram algum campo (nota, valor, lance máx.), nenhum com nota ≥ 80.
+  Listas do clerk/presenciais relidas no build: Lake 98, Osceola 155 (lista de 26/12), Sumter FC 11.
+  Favoritos (`favoritos_changes_2026-12-27.json`, comparado com 26/12): 0 saídas novas, 0 mudanças de lance máx., 0 casas sugeridas novas.
+  Nota ≥ 80 com leilão em até 3 dias: FC1522703 1857 Kingsmill Dr Bartow (Polk 28/12, 91, PROCESSO; já avisado em 26/12, sem mudança de nota/teto) e FC1528810 6789 Shelby Lynn Way Zephyrhills (Pasco 30/12, 81, PROCESSO; entra na janela de 3 dias).
+  Testes: test_po_export 7, test_po_bids 4, test_case_tools 8 OK. test_dashboard 30 falhas (as mesmas 30 de 26/12).
+  index.html criptografado com StaticCrypt.
+  PROPOSTA 50 (Zestimate, aprovada pelo Fernando): segue **ADIADA** (Zillow 403 nas rodadas anteriores; sem contornar bloqueio). Nenhuma outra PROPOSTA marcada "aprovada pelo Fernando" estava pendente de execução. Propostas sem essa marca não foram executadas.
