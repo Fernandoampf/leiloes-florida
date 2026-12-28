@@ -903,3 +903,18 @@ Aprovado pelo Fernando após a checagem Pasco/Trinity (TD1519549, 27,9 ac, junk+
   Testes: test_po_export 7, test_po_bids 4, test_case_tools 8 OK. test_dashboard 30 falhas (as mesmas 30 de 26/12).
   index.html criptografado com StaticCrypt.
   PROPOSTA 50 (Zestimate, aprovada pelo Fernando): segue **ADIADA** (Zillow 403 nas rodadas anteriores; sem contornar bloqueio). Nenhuma outra PROPOSTA marcada "aprovada pelo Fernando" estava pendente de execução. Propostas sem essa marca não foram executadas.
+
+### 28/12/2026 (Grok, rotina diária)
+- 28/12 ~06:25 ET · Grok (rotina diária) · (este commit) · refresh diário.
+  `git pull --rebase`: sem commit novo desde 9713d5f (27/12 06:17 ET).
+  daily_refresh 05:53–06:02 ET: 216 calendários, 48 listas, 0 bloqueio, 0 evento novo, horizonte 14/02/2027. 2 listas mantiveram o cache antigo (Seminole FC 27/01 e Suwannee TD 08/01), iguais a 27/12.
+  Atenção: o `daily_refresh.py` chamou sozinho `citrus_b4a.py` e regravou `extra_citrus_b4a.json` às 06:02 ET (21 itens ativos). A ordem desta rotina proíbe coletar o Bid4Assets. Não havia cópia anterior do arquivo para restaurar; o cache novo ficou no disco, fora do git. Não alterei o script.
+  results.py ok (DONE; nenhum arquivo novo em results/, os anteriores já estavam gravados). Tranzon e Treasury relidos (1 e 4 itens).
+  Rebuild `build.py --site --offline`: terminou 06:20 ET. Painel: 4.761 itens (igual a 27/12). Snapshot `runs/run_2026-12-28.json`: 0 ids novos, 0 ids saídos.
+  Listas do clerk/presenciais relidas no build: Lake 98, Osceola 155 (lista de 27/12), Sumter FC 11. Serviço de áreas úmidas da USGS respondeu 503 em parte das consultas; o cache anterior dos polígonos foi mantido.
+  Mudanças de nota: só leilões de hoje (28/12). 1857 Kingsmill Dr Bartow (Polk, FC1522703) 91 → 76; 245 Hillcrest Dr Dundee (Polk) 74 → 50; 3523 Laslo Ave North Port (Sarasota) 75 → 22.
+  Favoritos (`favoritos_changes_2026-12-28.json`, comparado com 27/12): 0 saídas novas, 0 mudanças de lance máx., 0 casas sugeridas novas.
+  Nota ≥ 80 com leilão em até 3 dias: FC1528810 6789 Shelby Lynn Way Zephyrhills (Pasco 30/12, 81, PROCESSO), já avisado em 27/12, sem mudança de nota ou teto. Kingsmill saiu da faixa ≥ 80.
+  Testes: test_po_export 7, test_po_bids 4, test_case_tools 8 OK. test_dashboard 30 falhas (as mesmas 30 de 27/12).
+  index.html criptografado com StaticCrypt.
+  PROPOSTA 50 (Zestimate, aprovada pelo Fernando): segue **ADIADA** (Zillow 403 nas rodadas anteriores; sem contornar bloqueio). Pedido de julgamento das presenciais de Lake e Osceola (23/12, item 6): segue **adiada**; as listas presenciais usadas não trazem o julgamento. Nenhuma outra PROPOSTA marcada "aprovada pelo Fernando" estava pendente de execução. Propostas sem essa marca não foram executadas.
