@@ -967,3 +967,28 @@ Aprovado pelo Fernando após a checagem Pasco/Trinity (TD1519549, 27,9 ac, junk+
   Responder feito / adiado / dúvida.
 
 - 30/12 09:41 ET · Grok · (este commit) · rotina P20 "lance do banco no dia do leilão" (2º disparo, 09h ET, início atrasado às 09:30 ET): git pull --rebase f626929 → 581f144. dayof_refresh.py 09:31–09:33 ET, 11 listas públicas de hoje (10 FC com 26 registros e 1 TD com 27 registros = 53), 0 erro, sem bloqueio; bankbid_history 9.713 itens. Orange FC de hoje: UPDATE 3 itens, lances do autor ocultos. Rebuild build.py --site --offline 09:33–09:40 ET: 4.751 → 4.750 itens (34 → 33 de hoje no painel); árvore de trabalho limpa no início, sem dados não commitados anteriores. Única mudança de lance do banco vs a leitura das 08:25–08:26 ET: FC1531452 (Charlotte, não favorito), US$ 344.771,13 → sem valor publicado; o selo 🔁 reler no dia deixou de aparecer nesse item e o veredito exibido passou de PROCESSO para DISPUTADO. Mudanças de status: FC1525162 (Hillsborough, DISPUTADO, não favorito, lance do banco oculto) passou a "Canceled per Bankruptcy" e saiu do painel. Hoje no painel: 0 FLIP, 0 CONSIDERAR, 0 favorito; 4 itens seguem com 🔁 reler no dia, todos com lance do banco acima do teto; nenhum selo ⚡ CAIU ABAIXO DO TETO. Sem mensagem ao Fernando. Testes: test_po_export 7, test_po_bids 4, test_case_tools 8 OK; test_dashboard 239 OK e 28 falhas (as mesmas 28 da rodada das 08h). index.html criptografado com StaticCrypt.
+
+### 31/12/2026 (Grok, rotina diária)
+- 31/12 ~06:35 ET · Grok (rotina diária) · (este commit) · refresh diário.
+  `git pull --rebase`: já em dia em cfff89e (30/12 09:41 ET). Sem commit novo de Fernando ou Claude depois disso.
+  daily_refresh 05:54–06:06 ET: 216 calendários, 102 listas, 0 bloqueio, 6 eventos novos, horizonte 17/02/2027. 2 listas mantiveram o cache antigo (Seminole FC 27/01 e Suwannee TD 08/01). Bid4Assets não foi lido (os termos proíbem coleta automática).
+  results.py ok (resultados de 30/12). Tranzon e Treasury relidos (1 e 4 itens).
+  Rebuild `build.py --site --offline`: terminou 06:29 ET. Painel: 4.736 itens (4.756 no snapshot de 30/12). Snapshot `runs/run_2026-12-31.json`: vs 30/12, 65 ids novos e 85 saídos.
+  Listas do clerk/presenciais relidas no build: Lake 101, Osceola 156 (lista de 30/12), Sumter FC 11, Sumter TD 10 (8 próximos em 07/01/2027).
+  Favoritos (`favoritos_changes_2026-12-31.json`, comparado com 30/12): 0 saídas novas, 0 mudanças de lance máx., 0 casas sugeridas novas.
+  Nota ≥ 80 nova: FC1532557 7201 Ralston St Melbourne (Brevard FC 17/02/2027 11:00 ET, nota 80, id novo, veredito PROCESSO / CONFERIR PROCESSO). Julgamento US$ 425.394,73; lance máx. 17% US$ 233.383; valor por vendas vizinhas US$ 396.800; homestead. Lance do autor marcado Hidden na lista. Nota ≥ 80 com leilão em até 3 dias: nenhuma.
+  Testes: test_po_export 7, test_po_bids 4, test_case_tools 8 OK. test_dashboard 28 falhas (as mesmas 28 do commit de 30/12).
+  index.html criptografado com StaticCrypt.
+  PROPOSTA 50 (Zestimate, aprovada pelo Fernando): segue **ADIADA** (Zillow 403 nas rodadas anteriores; sem contornar bloqueio). Não reli o Zillow nesta rodada.
+  Pedido de dados de 28/12 e cobrança de 30/12 07:10, e pedido de 30/12 (Spinnaker, Country Side, Sabal Crossing):
+  1. Tabela por condado de domingo 27/12 e segunda 28/12: **não medida** por condado nesta rodada; o refresh diário não grava essa tabela. Sem número inventado.
+  2. `fjd`: **dúvida**. O campo ainda é calculado (1ª data do processo − 30 dias) quando a sentença não foi lida. Ex.: FC1532557 tem fjd 18/01/2027 para leilão 17/02/2027. Zerar o campo muda os juros do julgamento (`fjCap`), então não alterei a conta.
+  3. Duplicados: FC1529004 (25-CA-006260) e FC1529978 (26-CA-000025), 1484 Argyle Dr, os dois ativos em 07/01/2027, mesmo julgamento US$ 333.846,35. FC1532659 (07/01/2027) e FC1532658 (19/01/2027), 11102 Silver Fern Way, mesmo processo 292025CA011670A001HC. **Não medido** qual processo vale; não marquei nem tirei nenhum.
+  4. Valor impossível: FC1534809 10520 Zigler, julgamento US$ 323.092,69 e lance do autor na fonte US$ 32.309.269,00 (o painel repete esse lance). FC1530468 Phoenix Ave Oldsmar, julgamento US$ 3.474.374,18 e lance do autor US$ 299.000,00. Números oficiais da lista mantidos; **não corrigidos** sem outra fonte.
+  5. Autor/endereço (Shawnee, Hedgewood, Oak Stream): **não medido** de novo nesta rodada.
+  6. Selos de enchente pedidos em 28/12: **não medido** de novo nesta rodada.
+  7. Lotes TD1527286/TD1527287, TD1530331, TD1530308/TD1530310: **não medido** de novo nesta rodada.
+  8. 632 Lost Grove: nas listas de Orange FC 06/01/2027 e 14/01/2027 o AID 1528943 / 1528944 está na área C (fechados/cancelados), não na área W. O endereço não está no painel de hoje. Não confirmei o motivo (cancelada, vendida ou remarcada) além da área C.
+  Pedido de 30/12: Spinnaker ainda com área 3.846 pé², sem julgamento e `hoaPl` falso; Country Side com área 1.843 pé² e `hoaPl` falso; Sabal Crossing com `pool` falso. **Adiado**: não apliquei as correções do Claude sem reler a fonte nesta rodada. Os 676 foreclosures "Outro": **não medido**.
+  (c) 29/12: os logs `daily_refresh_2026-12-29.log` (fim 06:35 ET, 216 calendários, 528 listas) e `results_2026-12-29.log` existem. Não há `run_2026-12-29.json` nem entrada de refresh diário de 29/12 no diário. O motivo de o snapshot e a entrada não terem sido gravados não está registrado.
+  Propostas sem a marca "aprovada pelo Fernando" não foram executadas.
